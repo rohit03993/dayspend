@@ -7,8 +7,15 @@ export function setPin(pin) {
   else localStorage.removeItem('tracker_app_pin');
 }
 
+const DEFAULT_APK_SERVER = 'https://365.paldigital.in';
+
 export function getServerUrl() {
-  return (localStorage.getItem('tracker_server_url') || '').replace(/\/+$/, '');
+  const saved = (localStorage.getItem('tracker_server_url') || '').replace(/\/+$/, '');
+  if (saved) return saved;
+  if (typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()) {
+    return DEFAULT_APK_SERVER;
+  }
+  return '';
 }
 
 export function setServerUrl(url) {

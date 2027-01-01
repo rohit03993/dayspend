@@ -436,6 +436,15 @@ app.get('/api/export', (_req, res) => {
   res.json(payload);
 });
 
+// --- APK DOWNLOAD ---
+app.get('/365-Tracker.apk', (_req, res) => {
+  const apkPath = path.resolve(__dirname, '../365-Tracker.apk');
+  if (!fs.existsSync(apkPath)) {
+    return res.status(404).send('APK not uploaded on server yet.');
+  }
+  res.download(apkPath, '365-Tracker.apk');
+});
+
 // Serve built frontend in production (or whenever dist exists)
 const distDir = path.resolve(__dirname, '../dist');
 if (fs.existsSync(distDir)) {
