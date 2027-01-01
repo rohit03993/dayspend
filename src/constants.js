@@ -1,11 +1,11 @@
 export const CATEGORIES = [
-  { name: 'CRM Sales', color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40', dot: 'bg-emerald-400' },
-  { name: 'Outreach & Calls', color: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40', dot: 'bg-cyan-400' },
-  { name: 'School Demos', color: 'bg-violet-500/20 text-violet-300 border-violet-500/40', dot: 'bg-violet-400' },
-  { name: 'Product Dev', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40', dot: 'bg-amber-400' },
-  { name: 'Operations', color: 'bg-blue-500/20 text-blue-300 border-blue-500/40', dot: 'bg-blue-400' },
-  { name: 'Learning', color: 'bg-pink-500/20 text-pink-300 border-pink-500/40', dot: 'bg-pink-400' },
-  { name: 'Break / Rest', color: 'bg-zinc-700/40 text-zinc-300 border-zinc-600/50', dot: 'bg-zinc-400' },
+  { name: 'CRM Sales', color: 'bg-emerald-100 text-emerald-800 border-emerald-300', dot: 'bg-emerald-500' },
+  { name: 'Outreach & Calls', color: 'bg-sky-100 text-sky-800 border-sky-300', dot: 'bg-sky-500' },
+  { name: 'School Demos', color: 'bg-violet-100 text-violet-800 border-violet-300', dot: 'bg-violet-500' },
+  { name: 'Product Dev', color: 'bg-amber-100 text-amber-800 border-amber-300', dot: 'bg-amber-500' },
+  { name: 'Operations', color: 'bg-indigo-100 text-indigo-800 border-indigo-300', dot: 'bg-indigo-500' },
+  { name: 'Learning', color: 'bg-pink-100 text-pink-800 border-pink-300', dot: 'bg-pink-500' },
+  { name: 'Break / Rest', color: 'bg-slate-100 text-slate-700 border-slate-300', dot: 'bg-slate-400' },
 ];
 
 export const QUICK_TEMPLATES = [

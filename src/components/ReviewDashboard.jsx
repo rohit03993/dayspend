@@ -51,8 +51,8 @@ export default function ReviewDashboard({ settings }) {
             onClick={() => setRange(r.id)}
             className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
               range === r.id
-                ? 'bg-emerald-500 text-zinc-950'
-                : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                ? 'bg-emerald-600 text-white'
+                : 'bg-white shadow-sm border border-slate-200 text-slate-500 hover:text-slate-800'
             }`}
           >
             {r.label}
@@ -61,62 +61,62 @@ export default function ReviewDashboard({ settings }) {
       </div>
 
       {loading || !data ? (
-        <div className="text-center py-12 text-zinc-500 text-sm">Calculating consistency...</div>
+        <div className="text-center py-12 text-slate-400 text-sm">Calculating consistency...</div>
       ) : (
         <>
           {/* KPI Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3.5">
-              <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-                <Clock className="w-3.5 h-3.5 text-emerald-400" />
+            <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <Clock className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Total Logged</span>
               </div>
               <p className="text-2xl font-bold mt-1">{data.summary.totalHours}h</p>
-              <p className="text-[11px] text-zinc-500">Avg {data.summary.avgHoursPerActiveDay}h / active day</p>
+              <p className="text-[11px] text-slate-400">Avg {data.summary.avgHoursPerActiveDay}h / active day</p>
             </div>
 
-            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3.5">
-              <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-                <Target className="w-3.5 h-3.5 text-cyan-400" />
+            <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <Target className="w-3.5 h-3.5 text-sky-600" />
                 <span>Consistency</span>
               </div>
               <p className="text-2xl font-bold mt-1">{data.summary.consistencyPct}%</p>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-slate-400">
                 {data.summary.daysHitTarget}/{data.numDays} days ≥ {data.targetHours}h
               </p>
             </div>
 
-            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3.5">
-              <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-                <Flame className="w-3.5 h-3.5 text-amber-400" />
+            <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <Flame className="w-3.5 h-3.5 text-amber-600" />
                 <span>Active Streak</span>
               </div>
               <p className="text-2xl font-bold mt-1">{data.summary.currentStreak}d</p>
-              <p className="text-[11px] text-zinc-500">Focus ★ {data.summary.avgFocus}/5</p>
+              <p className="text-[11px] text-slate-400">Focus ★ {data.summary.avgFocus}/5</p>
             </div>
 
-            <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3.5">
-              <div className="flex items-center gap-1.5 text-xs text-zinc-400">
-                <Award className="w-3.5 h-3.5 text-violet-400" />
+            <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <Award className="w-3.5 h-3.5 text-violet-600" />
                 <span>Outreach</span>
               </div>
               <p className="text-2xl font-bold mt-1">{data.summary.totalSchoolsContacted}</p>
-              <p className="text-[11px] text-zinc-500">{data.summary.totalSchoolsClosed} closed in period</p>
+              <p className="text-[11px] text-slate-400">{data.summary.totalSchoolsClosed} closed in period</p>
             </div>
           </div>
 
           {/* 265-Day / 365-Day Annual Challenge Bar */}
-          <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-2">
+          <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-4 space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
-                <TrendingUp className="w-4 h-4 text-emerald-400" />
+              <span className="font-semibold text-slate-800 flex items-center gap-1.5">
+                <TrendingUp className="w-4 h-4 text-emerald-600" />
                 Annual Marathon ({workingGoalDays}d × {targetHours}h = {annualTargetHours}h)
               </span>
-              <span className="text-emerald-400 font-bold">
+              <span className="text-emerald-600 font-bold">
                 {data.summary.allTimeHours}h / {annualTargetHours}h
               </span>
             </div>
-            <div className="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full"
                 style={{
@@ -124,13 +124,13 @@ export default function ReviewDashboard({ settings }) {
                 }}
               />
             </div>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-slate-500">
               {data.summary.allTimeActiveDays} active days logged all-time.
             </p>
           </div>
 
           {/* Daily Hours Bar Chart OR 365-Day Heatmap */}
-          <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4">
+          <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-4">
             <h3 className="text-sm font-semibold mb-3">
               {range === '365d' ? '365-Day Consistency Heatmap' : `Daily Hours (${data.startDate} → ${data.endDate})`}
             </h3>
@@ -139,7 +139,7 @@ export default function ReviewDashboard({ settings }) {
               <div className="flex flex-wrap gap-1">
                 {data.dailySeries.map((day) => {
                   const ratio = day.hours / data.targetHours;
-                  let bg = 'bg-zinc-800';
+                  let bg = 'bg-slate-100';
                   if (day.hours > 0 && ratio < 0.4) bg = 'bg-emerald-900/80';
                   else if (ratio >= 0.4 && ratio < 0.8) bg = 'bg-emerald-700';
                   else if (ratio >= 0.8 && ratio < 1) bg = 'bg-emerald-500';
@@ -161,10 +161,10 @@ export default function ReviewDashboard({ settings }) {
                   const hPct = Math.min(100, Math.round((day.hours / maxH) * 100));
                   return (
                     <div key={day.date} className="flex-1 min-w-[20px] flex flex-col items-center gap-1 h-full justify-end">
-                      <span className="text-[10px] text-zinc-400 font-mono">
+                      <span className="text-[10px] text-slate-500 font-mono">
                         {day.hours > 0 ? `${day.hours}` : ''}
                       </span>
-                      <div className="w-full bg-zinc-800/70 rounded-t-md h-24 flex items-end overflow-hidden">
+                      <div className="w-full bg-slate-100 rounded-t-md h-24 flex items-end overflow-hidden">
                         <div
                           className={`w-full rounded-t-md transition-all ${
                             day.hit_target ? 'bg-emerald-400' : 'bg-emerald-600/80'
@@ -172,7 +172,7 @@ export default function ReviewDashboard({ settings }) {
                           style={{ height: `${hPct}%` }}
                         />
                       </div>
-                      <span className="text-[9px] text-zinc-500 font-mono">
+                      <span className="text-[9px] text-slate-400 font-mono">
                         {day.date.slice(5)}
                       </span>
                     </div>
@@ -183,10 +183,10 @@ export default function ReviewDashboard({ settings }) {
           </div>
 
           {/* Category Breakdown */}
-          <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
+          <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-4 space-y-3">
             <h3 className="text-sm font-semibold">Where Your Hours Went</h3>
             {data.categories.length === 0 ? (
-              <p className="text-xs text-zinc-500">No hours logged in this window yet.</p>
+              <p className="text-xs text-slate-400">No hours logged in this window yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {data.categories.map((cat) => {
@@ -194,15 +194,15 @@ export default function ReviewDashboard({ settings }) {
                   return (
                     <div key={cat.category} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="flex items-center gap-2 font-medium text-zinc-200">
+                        <span className="flex items-center gap-2 font-medium text-slate-800">
                           <span className={`w-2 h-2 rounded-full ${getCategoryColor(cat.category)}`} />
                           {cat.category}
                         </span>
-                        <span className="text-zinc-400">
+                        <span className="text-slate-500">
                           {cat.hours}h ({pct}%) • ★ {cat.avg_focus}
                         </span>
                       </div>
-                      <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full ${getCategoryColor(cat.category)}`}
                           style={{ width: `${pct}%` }}

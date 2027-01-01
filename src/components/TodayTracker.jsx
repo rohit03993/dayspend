@@ -321,15 +321,15 @@ export default function TodayTracker({ settings }) {
     );
     const diff = totalLogged - expectedByNow;
     if (totalLogged >= targetHours) {
-      return { label: '🏆 Target Hit!', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
+      return { label: '🏆 Target Hit!', cls: 'bg-emerald-500/20 text-emerald-700 border-emerald-500/40' };
     }
     if (diff >= 1) {
-      return { label: `⚡ +${diff}h Ahead`, cls: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' };
+      return { label: `⚡ +${diff}h Ahead`, cls: 'bg-cyan-500/20 text-sky-700 border-cyan-500/40' };
     }
     if (diff === 0) {
-      return { label: '🔥 On Pace', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' };
+      return { label: '🔥 On Pace', cls: 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30' };
     }
-    return { label: `⏱️ ${Math.abs(diff)}h Behind Pace`, cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' };
+    return { label: `⏱️ ${Math.abs(diff)}h Behind Pace`, cls: 'bg-amber-500/15 text-amber-700 border-amber-500/30' };
   }, [isToday, activeHoursList, currentHour, targetHours, totalLogged]);
 
   function openModalForSlot(sH, eH = sH, existing = null) {
@@ -427,10 +427,10 @@ export default function TodayTracker({ settings }) {
   return (
     <div className="space-y-4">
       {/* Top Date & Live Clock Bar */}
-      <div className="flex items-center justify-between gap-2 bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3">
+      <div className="flex items-center justify-between gap-2 bg-white shadow-sm border border-slate-200 rounded-2xl p-3">
         <button
           onClick={() => setDate(shiftDate(date, -1))}
-          className="p-2.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 active:scale-95 transition"
+          className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 transition"
           aria-label="Previous day"
         >
           <ChevronLeft className="w-5 h-5" />
@@ -441,18 +441,18 @@ export default function TodayTracker({ settings }) {
             type="date"
             value={date}
             onChange={(e) => e.target.value && setDate(e.target.value)}
-            className="bg-transparent text-center font-bold text-base text-zinc-100 focus:outline-none cursor-pointer"
+            className="bg-transparent text-center font-bold text-base text-slate-900 focus:outline-none cursor-pointer"
           />
-          <span className="text-xs text-zinc-400 flex items-center gap-1.5">
+          <span className="text-xs text-slate-500 flex items-center gap-1.5">
             {isToday ? (
               <>
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span>Live {timeFormatted} • {minutesLeft}m left in hour</span>
               </>
             ) : isTomorrow ? (
-              <span className="text-violet-400 font-semibold">✨ Tomorrow&apos;s Planner</span>
+              <span className="text-violet-600 font-semibold">✨ Tomorrow&apos;s Planner</span>
             ) : isFutureDate ? (
-              <span className="text-violet-400 font-semibold">📅 Future Planner</span>
+              <span className="text-violet-600 font-semibold">📅 Future Planner</span>
             ) : (
               'Viewing Past Day'
             )}
@@ -461,7 +461,7 @@ export default function TodayTracker({ settings }) {
 
         <button
           onClick={() => setDate(shiftDate(date, 1))}
-          className="p-2.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 active:scale-95 transition"
+          className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 transition"
           aria-label="Next day"
         >
           <ChevronRight className="w-5 h-5" />
@@ -470,14 +470,14 @@ export default function TodayTracker({ settings }) {
 
       {/* Meal Time Nudge */}
       {activeMeal && (
-        <div className="bg-gradient-to-r from-cyan-950/60 via-zinc-900 to-zinc-900 border border-cyan-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div className="bg-gradient-to-r from-sky-50 via-white to-cyan-50 border border-sky-300 shadow-sm rounded-2xl p-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="text-2xl">{activeMeal.icon}</span>
             <div>
-              <p className="text-xs font-bold text-cyan-300 uppercase tracking-wider">
+              <p className="text-xs font-bold text-sky-700 uppercase tracking-wider">
                 {activeMeal.name} Window ({activeMeal.label})
               </p>
-              <p className="text-xs text-zinc-300">
+              <p className="text-xs text-slate-700">
                 Time to step away, eat well, and recharge for your next sprint.
               </p>
             </div>
@@ -491,7 +491,7 @@ export default function TodayTracker({ settings }) {
               setFocusScore(4);
               setModalOpen(true);
             }}
-            className="shrink-0 px-3 py-2 rounded-xl bg-cyan-500 text-zinc-950 font-bold text-xs"
+            className="shrink-0 px-3 py-2 rounded-xl bg-cyan-500 text-white font-bold text-xs"
           >
             Log Break
           </button>
@@ -500,16 +500,16 @@ export default function TodayTracker({ settings }) {
 
       {/* Late-Night Smart "Plan Tomorrow" Prompt (after 10:30 PM) */}
       {isLateNight && (
-        <div className="bg-gradient-to-br from-violet-950/70 via-zinc-900 to-zinc-900 border border-violet-500/50 rounded-2xl p-4 space-y-3 shadow-lg shadow-violet-950/20">
+        <div className="bg-gradient-to-br from-violet-50 via-white to-indigo-50 border border-violet-200 shadow-sm rounded-2xl p-4 space-y-3 shadow-lg shadow-violet-950/20">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-700 text-[11px] font-bold">
                 🌙 Wind-Down Time ({timeFormatted})
               </span>
-              <h2 className="text-base font-bold text-zinc-100">
+              <h2 className="text-base font-bold text-slate-900">
                 Ready to plan tomorrow ({tomorrowStr})?
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-slate-500">
                 Block your morning calls, CRM demos, and deep dev hours now—they&apos;ll be waiting for you tomorrow morning.
               </p>
             </div>
@@ -517,7 +517,7 @@ export default function TodayTracker({ settings }) {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setDate(tomorrowStr)}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-bold text-xs active:scale-95 transition"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs active:scale-95 transition"
             >
               <Sparkles className="w-4 h-4" />
               Open Tomorrow&apos;s Planner
@@ -528,8 +528,8 @@ export default function TodayTracker({ settings }) {
 
       {/* Sleep / Yoga Window Notice */}
       {isSleepOrYogaNow && (
-        <div className="bg-indigo-950/40 border border-indigo-500/30 rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 text-xs text-indigo-200">
+        <div className="bg-indigo-50 border border-indigo-200 rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 text-xs text-indigo-800">
             <Moon className="w-4 h-4 text-indigo-400 shrink-0" />
             <span>
               <strong>{isSleepOrYogaNow.icon} {isSleepOrYogaNow.label}</strong> — Routine hours are excluded from pending work alerts.
@@ -540,23 +540,23 @@ export default function TodayTracker({ settings }) {
 
       {/* Smart Time-Aware Prompt Card */}
       {isToday && latestPendingRange && (
-        <div className="bg-gradient-to-br from-amber-500/15 via-zinc-900 to-zinc-900 border border-amber-500/40 rounded-2xl p-4 space-y-3 shadow-lg shadow-amber-950/10">
+        <div className="bg-gradient-to-br from-amber-50 via-white to-orange-50 border border-amber-300 shadow-sm rounded-2xl p-4 space-y-3 shadow-lg shadow-amber-950/10">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-bold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 text-[11px] font-bold">
                   <Zap className="w-3 h-3" />
                   {totalPendingHours}h Pending Today
                 </span>
-                <span className="text-xs text-zinc-400">
+                <span className="text-xs text-slate-500">
                   {formatHourShort(latestPendingRange.start)} – {formatHourShort(latestPendingRange.end + 1)}
                 </span>
               </div>
-              <h2 className="text-sm sm:text-base font-bold text-zinc-100">
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">
                 What did you do from {formatHour(latestPendingRange.start)} to{' '}
                 {latestPendingRange.end === currentHour ? 'Now' : formatHour(latestPendingRange.end + 1)}?
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-slate-500">
                 Tap the mic to speak in English or club all {latestPendingRange.span} pending hour
                 {latestPendingRange.span > 1 ? 's' : ''} at once.
               </p>
@@ -569,7 +569,7 @@ export default function TodayTracker({ settings }) {
               className={`shrink-0 p-3 rounded-2xl border transition active:scale-95 ${
                 heroVoice.listening
                   ? 'bg-red-500 border-red-400 text-white animate-pulse'
-                  : 'bg-zinc-800 border-zinc-700 text-emerald-400 hover:bg-zinc-700'
+                  : 'bg-slate-100 border-slate-300 text-emerald-600 hover:bg-slate-200'
               }`}
             >
               {heroVoice.listening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
@@ -577,12 +577,12 @@ export default function TodayTracker({ settings }) {
           </div>
 
           {heroVoice.listening && (
-            <div className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2">
+            <div className="text-xs text-red-700 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2">
               Listening in English... Speak what you worked on (e.g., "Called 20 schools and did 2 CRM demos")
             </div>
           )}
           {heroVoice.error && (
-            <div className="text-xs text-amber-300 bg-amber-500/10 rounded-xl px-3 py-2">
+            <div className="text-xs text-amber-700 bg-amber-500/10 rounded-xl px-3 py-2">
               {heroVoice.error}
             </div>
           )}
@@ -590,7 +590,7 @@ export default function TodayTracker({ settings }) {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => openModalForSlot(latestPendingRange.start, latestPendingRange.end)}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs active:scale-95 transition"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-white font-bold text-xs active:scale-95 transition"
             >
               <Layers className="w-4 h-4" />
               {latestPendingRange.span > 1
@@ -599,9 +599,9 @@ export default function TodayTracker({ settings }) {
             </button>
             <button
               onClick={() => openModalForSlot(currentHour, currentHour)}
-              className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xs transition"
+              className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition"
             >
-              <Clock className="w-3.5 h-3.5 text-emerald-400" />
+              <Clock className="w-3.5 h-3.5 text-emerald-600" />
               Just This Hour ({formatHourShort(currentHour)})
             </button>
           </div>
@@ -610,23 +610,23 @@ export default function TodayTracker({ settings }) {
 
       {/* Post-Save Smart Pending-Hours Clubbing Prompt */}
       {pendingSuggestion && (
-        <div className="bg-emerald-950/50 border border-emerald-500/40 rounded-2xl p-3.5 space-y-2.5">
+        <div className="bg-emerald-50 border border-emerald-300 shadow-sm rounded-2xl p-3.5 space-y-2.5">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs font-bold text-emerald-300">
+                <p className="text-xs font-bold text-emerald-700">
                   Smart Check: {pendingSuggestion.span} pending hour{pendingSuggestion.span > 1 ? 's' : ''} still unlogged (
                   {formatHourShort(pendingSuggestion.start)} – {formatHourShort(pendingSuggestion.end + 1)})
                 </p>
-                <p className="text-[11px] text-zinc-400 mt-0.5">
+                <p className="text-[11px] text-slate-500 mt-0.5">
                   Want to club those {pendingSuggestion.span} hours now?
                 </p>
               </div>
             </div>
             <button
               onClick={() => setPendingSuggestion(null)}
-              className="p-1 text-zinc-400 hover:text-white"
+              className="p-1 text-slate-500 hover:text-slate-900"
             >
               <X className="w-4 h-4" />
             </button>
@@ -638,7 +638,7 @@ export default function TodayTracker({ settings }) {
                 openModalForSlot(pendingSuggestion.start, pendingSuggestion.end);
                 setPendingSuggestion(null);
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-xs"
             >
               <Layers className="w-3.5 h-3.5" />
               Club {formatHourShort(pendingSuggestion.start)}–{formatHourShort(pendingSuggestion.end + 1)}
@@ -647,9 +647,9 @@ export default function TodayTracker({ settings }) {
               <button
                 onClick={() => handleClubWithLastTask(pendingSuggestion)}
                 disabled={saving}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xs border border-zinc-700"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs border border-slate-300"
               >
-                <CopyCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <CopyCheck className="w-3.5 h-3.5 text-emerald-600" />
                 Same as "{lastSavedTask.title.slice(0, 22)}{lastSavedTask.title.length > 22 ? '…' : ''}"
               </button>
             )}
@@ -658,15 +658,15 @@ export default function TodayTracker({ settings }) {
       )}
 
       {/* Daily Progress Card */}
-      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
+      <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
+            <p className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
               {isFutureDate ? 'Planned Hours' : 'Daily Target Progress'}
             </p>
             <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
-              <span className="text-2xl font-extrabold text-white">{totalLogged}h</span>
-              <span className="text-xs text-zinc-400">/ {targetHours}h goal ({pct}%)</span>
+              <span className="text-2xl font-extrabold text-slate-900">{totalLogged}h</span>
+              <span className="text-xs text-slate-500">/ {targetHours}h goal ({pct}%)</span>
               {paceInfo && (
                 <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${paceInfo.cls}`}>
                   {paceInfo.label}
@@ -681,8 +681,8 @@ export default function TodayTracker({ settings }) {
               title="Hourly Reminder"
               className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition ${
                 hourlyPing
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-zinc-800 border-zinc-700 text-zinc-400'
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700'
+                  : 'bg-slate-100 border-slate-300 text-slate-500'
               }`}
             >
               {hourlyPing ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
@@ -698,7 +698,7 @@ export default function TodayTracker({ settings }) {
                 const clampedStart = Math.max(firstActive, clampedEnd - 2);
                 openModalForSlot(clampedStart, clampedEnd);
               }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs active:scale-95 transition"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-white font-bold text-xs active:scale-95 transition"
             >
               <Layers className="w-4 h-4" />
               {isFutureDate ? 'Plan & Club' : 'Club Hours'}
@@ -706,7 +706,7 @@ export default function TodayTracker({ settings }) {
           </div>
         </div>
 
-        <div className="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+        <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-500 ${
               pct >= 100 ? 'bg-emerald-400' : 'bg-gradient-to-r from-emerald-500 to-cyan-400'
@@ -715,7 +715,7 @@ export default function TodayTracker({ settings }) {
           />
         </div>
 
-        <div className="flex items-center justify-between text-xs text-zinc-400">
+        <div className="flex items-center justify-between text-xs text-slate-500">
           <span>
             {totalPendingHours > 0 && isToday
               ? `${totalPendingHours}h pending before ${formatHour(currentHour + 1)}`
@@ -723,7 +723,7 @@ export default function TodayTracker({ settings }) {
           </span>
           <button
             onClick={() => setShowAllHours((v) => !v)}
-            className="text-emerald-400 hover:underline font-medium"
+            className="text-emerald-600 hover:underline font-medium"
           >
             {showAllHours ? 'Active Window' : 'Full 24h'}
           </button>
@@ -733,7 +733,7 @@ export default function TodayTracker({ settings }) {
       {/* Hourly Timeline */}
       <div className="space-y-2">
         {loading ? (
-          <div className="text-center py-10 text-zinc-500 text-sm">Loading schedule...</div>
+          <div className="text-center py-10 text-slate-400 text-sm">Loading schedule...</div>
         ) : (
           timelineItems.map((item) => {
             const isCurrent = isToday && currentHour >= item.startHour && currentHour <= item.endHour;
@@ -755,24 +755,24 @@ export default function TodayTracker({ settings }) {
                   onClick={() => openModalForSlot(item.startHour, item.startHour)}
                   className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl border text-left transition active:scale-[0.99] ${
                     isCurrent
-                      ? 'bg-emerald-950/35 border-emerald-500/60 ring-1 ring-emerald-500/20'
+                      ? 'bg-emerald-50 border-emerald-400 shadow-sm ring-1 ring-emerald-500/20'
                       : isSleep || isYoga
-                        ? 'bg-indigo-950/15 border-indigo-500/20 opacity-75'
+                        ? 'bg-indigo-50/50 border-indigo-200 opacity-75'
                         : isPast
-                          ? 'bg-amber-950/15 border-amber-500/25 hover:border-amber-500/50'
-                          : 'bg-zinc-900/40 border-zinc-800/60 hover:border-zinc-700 opacity-75'
+                          ? 'bg-amber-50/70 border-amber-200 hover:border-amber-500/50'
+                          : 'bg-white/80 border-slate-200 hover:border-slate-300 opacity-75'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span
                       className={`text-xs font-mono w-16 shrink-0 ${
                         isCurrent
-                          ? 'text-emerald-400 font-bold'
+                          ? 'text-emerald-600 font-bold'
                           : isSleep || isYoga
-                            ? 'text-indigo-300'
+                            ? 'text-indigo-700'
                             : isPast
-                              ? 'text-amber-300 font-medium'
-                              : 'text-zinc-500'
+                              ? 'text-amber-700 font-medium'
+                              : 'text-slate-400'
                       }`}
                     >
                       {formatHour(item.startHour)}
@@ -781,36 +781,36 @@ export default function TodayTracker({ settings }) {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         {isCurrent && (
-                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase">
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 text-[10px] font-bold uppercase">
                             Live Now
                           </span>
                         )}
                         {isSleep && (
-                          <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-700 text-[10px] font-semibold">
                             🌙 Sleep
                           </span>
                         )}
                         {isYoga && (
-                          <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-700 text-[10px] font-semibold">
                             🧘 Yoga / Exercise
                           </span>
                         )}
                         {!isSleep && !isYoga && isPast && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 text-[10px] font-semibold">
                             Pending
                           </span>
                         )}
                         {mealTag && (
-                          <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-medium">
+                          <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-sky-700 text-[10px] font-medium">
                             {mealTag.icon} {mealTag.name} ({mealTag.label})
                           </span>
                         )}
                         {!isSleep && !isYoga && (isFuture || isFutureDate) && !mealTag && (
-                          <span className="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 text-[10px] font-semibold">
+                          <span className="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-700 text-[10px] font-semibold">
                             Plan
                           </span>
                         )}
-                        <span className="text-xs sm:text-sm text-zinc-400 truncate">
+                        <span className="text-xs sm:text-sm text-slate-500 truncate">
                           {isCurrent
                             ? `Tap or use mic (${minutesLeft}m left)`
                             : isSleep || isYoga
@@ -823,17 +823,17 @@ export default function TodayTracker({ settings }) {
                         </span>
                       </div>
                       {hourApps.length > 0 && (
-                        <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px] text-zinc-400">
-                          <Smartphone className="w-3 h-3 text-cyan-400" />
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px] text-slate-500">
+                          <Smartphone className="w-3 h-3 text-sky-600" />
                           {hourApps.slice(0, 3).map((a) => (
-                            <span key={a.id} className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">
+                            <span key={a.id} className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
                               {a.app_name}: {a.minutes}m
                             </span>
                           ))}
                         </div>
                       )}
                       {isCurrent && (
-                        <div className="w-36 h-1 bg-zinc-800 rounded-full mt-1.5 overflow-hidden">
+                        <div className="w-36 h-1 bg-slate-100 rounded-full mt-1.5 overflow-hidden">
                           <div
                             className="h-full bg-emerald-400 rounded-full"
                             style={{ width: `${Math.round((currentMinute / 60) * 100)}%` }}
@@ -842,7 +842,7 @@ export default function TodayTracker({ settings }) {
                       )}
                     </div>
                   </div>
-                  <Plus className={`w-4 h-4 shrink-0 ${isPast && !isSleep && !isYoga ? 'text-amber-400' : 'text-zinc-600'}`} />
+                  <Plus className={`w-4 h-4 shrink-0 ${isPast && !isSleep && !isYoga ? 'text-amber-600' : 'text-slate-400'}`} />
                 </button>
               );
             }
@@ -854,21 +854,21 @@ export default function TodayTracker({ settings }) {
                 onClick={() => openModalForSlot(item.startHour, item.endHour, item.entry)}
                 className={`cursor-pointer rounded-2xl border p-3.5 transition active:scale-[0.99] ${
                   item.span > 1
-                    ? 'bg-gradient-to-r from-emerald-950/35 via-zinc-900 to-zinc-900 border-emerald-500/40'
+                    ? 'bg-gradient-to-r from-emerald-50 via-white to-teal-50 border-emerald-300 shadow-sm'
                     : isCurrent
-                      ? 'bg-zinc-900 border-emerald-500/60 ring-1 ring-emerald-500/20'
-                      : 'bg-zinc-900/90 border-zinc-800 hover:border-zinc-700'
+                      ? 'bg-white shadow-sm border-emerald-500/60 ring-1 ring-emerald-500/20'
+                      : 'bg-white shadow-sm border-slate-200 hover:border-slate-300'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-3 min-w-0">
                     <div className="flex flex-col items-start w-16 shrink-0">
-                      <span className="text-xs font-mono text-zinc-200 font-bold">
+                      <span className="text-xs font-mono text-slate-800 font-bold">
                         {formatHourShort(item.startHour)}
                         {item.span > 1 ? `–${formatHourShort(item.endHour + 1)}` : ''}
                       </span>
                       {item.span > 1 && (
-                        <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                        <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-700 text-[10px] font-bold">
                           <Layers className="w-2.5 h-2.5" />
                           {item.span}h Club
                         </span>
@@ -877,16 +877,16 @@ export default function TodayTracker({ settings }) {
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-semibold text-sm text-zinc-100">{item.entry.title}</h3>
+                        <h3 className="font-semibold text-sm text-slate-900">{item.entry.title}</h3>
                         <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${cat.color}`}>
                           {item.entry.category}
                         </span>
                       </div>
                       {item.entry.notes && (
-                        <p className="text-xs text-zinc-400 mt-1 line-clamp-2">{item.entry.notes}</p>
+                        <p className="text-xs text-slate-500 mt-1 line-clamp-2">{item.entry.notes}</p>
                       )}
                       {(item.entry.schools_contacted > 0 || item.entry.schools_closed > 0) && (
-                        <div className="flex items-center gap-3 mt-1.5 text-[11px] text-emerald-300 font-medium">
+                        <div className="flex items-center gap-3 mt-1.5 text-[11px] text-emerald-700 font-medium">
                           {item.entry.schools_contacted > 0 && (
                             <span>📞 {item.entry.schools_contacted} schools contacted</span>
                           )}
@@ -896,10 +896,10 @@ export default function TodayTracker({ settings }) {
                         </div>
                       )}
                       {hourApps.length > 0 && (
-                        <div className="flex items-center gap-1.5 flex-wrap mt-1.5 text-[10px] text-zinc-400">
-                          <Smartphone className="w-3 h-3 text-cyan-400" />
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1.5 text-[10px] text-slate-500">
+                          <Smartphone className="w-3 h-3 text-sky-600" />
                           {hourApps.slice(0, 4).map((a) => (
-                            <span key={a.id} className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">
+                            <span key={a.id} className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
                               {a.app_name}: {a.minutes}m
                             </span>
                           ))}
@@ -908,7 +908,7 @@ export default function TodayTracker({ settings }) {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0 text-xs text-amber-400 font-semibold">
+                  <div className="flex items-center gap-1 shrink-0 text-xs text-amber-600 font-semibold">
                     <span>★ {item.entry.focus_score}</span>
                   </div>
                 </div>
@@ -923,11 +923,11 @@ export default function TodayTracker({ settings }) {
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <form
             onSubmit={handleSave}
-            className="w-full sm:max-w-lg bg-zinc-900 border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-2xl p-5 pb-7 space-y-4 max-h-[88dvh] overflow-y-auto"
+            className="w-full sm:max-w-lg bg-white shadow-sm border-t sm:border border-slate-200 rounded-t-3xl sm:rounded-2xl p-5 pb-7 space-y-4 max-h-[88dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Clock className="w-5 h-5 text-emerald-400" />
+                <Clock className="w-5 h-5 text-emerald-600" />
                 <h2 className="font-bold text-base">
                   {endHour > startHour
                     ? `Club ${endHour - startHour + 1} Hours (${formatHourShort(startHour)} – ${formatHourShort(endHour + 1)})`
@@ -941,19 +941,19 @@ export default function TodayTracker({ settings }) {
                   notesVoice.stop();
                   setModalOpen(false);
                 }}
-                className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white"
+                className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:text-slate-900"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Modern Pill-Based Hour & Club Range Picker (No Night Hours) */}
-            <div className="bg-zinc-950/80 p-3.5 rounded-2xl border border-zinc-800/90 space-y-3">
+            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
+                <span className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
                   1. Pick Start Time
                 </span>
-                <span className="text-xs font-semibold text-emerald-400">
+                <span className="text-xs font-semibold text-emerald-600">
                   {formatHour(startHour)} → {formatHour(endHour + 1)} ({endHour - startHour + 1}h)
                 </span>
               </div>
@@ -974,10 +974,10 @@ export default function TodayTracker({ settings }) {
                       }}
                       className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${
                         isSelected
-                          ? 'bg-emerald-500 border-emerald-400 text-zinc-950 shadow-sm'
+                          ? 'bg-emerald-500 border-emerald-400 text-white shadow-sm'
                           : isInRange
-                            ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                            : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                            ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-700'
+                            : 'bg-white shadow-sm border-slate-200 text-slate-500 hover:text-slate-800'
                       }`}
                     >
                       {formatHourShort(h)}
@@ -987,7 +987,7 @@ export default function TodayTracker({ settings }) {
               </div>
 
               <div className="flex items-center justify-between gap-2 pt-1">
-                <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
+                <span className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
                   2. Club Duration
                 </span>
                 <div className="flex gap-1.5 flex-wrap">
@@ -1002,8 +1002,8 @@ export default function TodayTracker({ settings }) {
                         onClick={() => setEndHour(targetEnd)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 ${
                           active
-                            ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
-                            : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                            ? 'bg-emerald-600 text-white border-emerald-400'
+                            : 'bg-white shadow-sm border-slate-200 text-slate-700 hover:border-slate-300'
                         }`}
                       >
                         {hrs}h{hrs > 1 ? ' Club' : ''}
@@ -1016,8 +1016,8 @@ export default function TodayTracker({ settings }) {
 
             {/* Quick Templates */}
             <div>
-              <p className="text-[11px] text-zinc-400 mb-1.5 flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-emerald-400" /> Quick Fill
+              <p className="text-[11px] text-slate-500 mb-1.5 flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-emerald-600" /> Quick Fill
               </p>
               <div className="flex gap-1.5 flex-wrap">
                 {QUICK_TEMPLATES.map((tpl) => (
@@ -1029,7 +1029,7 @@ export default function TodayTracker({ settings }) {
                       setCategory(tpl.category);
                       setFocusScore(tpl.focus);
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 transition"
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs text-slate-800 transition"
                   >
                     {tpl.title}
                   </button>
@@ -1040,8 +1040,8 @@ export default function TodayTracker({ settings }) {
             {/* Title with Voice Typing Mic */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs text-zinc-400">What did you work on?</label>
-                <span className="text-[10px] text-zinc-500">
+                <label className="text-xs text-slate-500">What did you work on?</label>
+                <span className="text-[10px] text-slate-400">
                   {titleVoice.listening ? '🔴 Listening (English)...' : 'Tap mic to speak'}
                 </span>
               </div>
@@ -1052,7 +1052,7 @@ export default function TodayTracker({ settings }) {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Speak or type: e.g., Called 25 CBSE schools..."
-                  className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+                  className="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
                 />
                 <button
                   type="button"
@@ -1061,20 +1061,20 @@ export default function TodayTracker({ settings }) {
                   className={`p-2.5 rounded-xl border transition active:scale-95 ${
                     titleVoice.listening
                       ? 'bg-red-500 border-red-400 text-white animate-pulse'
-                      : 'bg-zinc-800 border-zinc-700 text-emerald-400 hover:bg-zinc-700'
+                      : 'bg-slate-100 border-slate-300 text-emerald-600 hover:bg-slate-200'
                   }`}
                 >
                   {titleVoice.listening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
                 </button>
               </div>
               {titleVoice.error && (
-                <p className="text-[11px] text-amber-300 mt-1">{titleVoice.error}</p>
+                <p className="text-[11px] text-amber-700 mt-1">{titleVoice.error}</p>
               )}
             </div>
 
             {/* Category */}
             <div>
-              <label className="text-xs text-zinc-400 block mb-1.5">Category</label>
+              <label className="text-xs text-slate-500 block mb-1.5">Category</label>
               <div className="flex flex-wrap gap-1.5">
                 {CATEGORIES.map((c) => (
                   <button
@@ -1084,7 +1084,7 @@ export default function TodayTracker({ settings }) {
                     className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
                       category === c.name
                         ? c.color
-                        : 'bg-zinc-950 border-zinc-800 text-zinc-400'
+                        : 'bg-slate-50 border-slate-200 text-slate-500'
                     }`}
                   >
                     {c.name}
@@ -1096,11 +1096,11 @@ export default function TodayTracker({ settings }) {
             {/* Focus & CRM Outreach Counters */}
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="text-[11px] text-zinc-400 block mb-1">Focus (1–5)</label>
+                <label className="text-[11px] text-slate-500 block mb-1">Focus (1–5)</label>
                 <select
                   value={focusScore}
                   onChange={(e) => setFocusScore(Number(e.target.value))}
-                  className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-2.5 py-2 text-sm"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-sm"
                 >
                   {[5, 4, 3, 2, 1].map((s) => (
                     <option key={s} value={s}>
@@ -1110,23 +1110,23 @@ export default function TodayTracker({ settings }) {
                 </select>
               </div>
               <div>
-                <label className="text-[11px] text-zinc-400 block mb-1">Schools Called</label>
+                <label className="text-[11px] text-slate-500 block mb-1">Schools Called</label>
                 <input
                   type="number"
                   min="0"
                   value={schoolsContacted}
                   onChange={(e) => setSchoolsContacted(Number(e.target.value))}
-                  className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-2.5 py-2 text-sm"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="text-[11px] text-zinc-400 block mb-1">Closed Won</label>
+                <label className="text-[11px] text-slate-500 block mb-1">Closed Won</label>
                 <input
                   type="number"
                   min="0"
                   value={schoolsClosed}
                   onChange={(e) => setSchoolsClosed(Number(e.target.value))}
-                  className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-2.5 py-2 text-sm"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-sm"
                 />
               </div>
             </div>
@@ -1134,9 +1134,9 @@ export default function TodayTracker({ settings }) {
             {/* Notes with Voice Typing Mic */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs text-zinc-400">Notes (optional)</label>
+                <label className="text-xs text-slate-500">Notes (optional)</label>
                 {notesVoice.listening && (
-                  <span className="text-[10px] text-red-400">🔴 Listening...</span>
+                  <span className="text-[10px] text-red-600">🔴 Listening...</span>
                 )}
               </div>
               <div className="flex items-start gap-2">
@@ -1145,7 +1145,7 @@ export default function TodayTracker({ settings }) {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Key wins, blockers, or next follow-up..."
-                  className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500"
+                  className="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500"
                 />
                 <button
                   type="button"
@@ -1154,7 +1154,7 @@ export default function TodayTracker({ settings }) {
                   className={`p-2.5 rounded-xl border transition active:scale-95 ${
                     notesVoice.listening
                       ? 'bg-red-500 border-red-400 text-white animate-pulse'
-                      : 'bg-zinc-800 border-zinc-700 text-emerald-400 hover:bg-zinc-700'
+                      : 'bg-slate-100 border-slate-300 text-emerald-600 hover:bg-slate-200'
                   }`}
                 >
                   {notesVoice.listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -1172,7 +1172,7 @@ export default function TodayTracker({ settings }) {
                       entry: logByHour.get(startHour),
                     })
                   }
-                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-red-500/15 text-red-400 hover:bg-red-500/25 text-xs font-semibold"
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-red-500/15 text-red-600 hover:bg-red-500/25 text-xs font-semibold"
                 >
                   <Trash2 className="w-4 h-4" />
                   Clear
@@ -1184,7 +1184,7 @@ export default function TodayTracker({ settings }) {
               <button
                 type="submit"
                 disabled={saving}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm active:scale-95 transition disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-white font-bold text-sm active:scale-95 transition disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {saving ? 'Saving...' : 'Save Block'}
