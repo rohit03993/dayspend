@@ -61,6 +61,7 @@ export const api = {
     request(`/api/analytics?range=${encodeURIComponent(range)}&endDate=${encodeURIComponent(endDate)}`),
   getSchools: () => request('/api/crm/schools'),
   addSchool: (data) => request('/api/crm/schools', { method: 'POST', body: JSON.stringify(data) }),
+  bulkImportSchools: (schools) => request('/api/crm/schools/bulk', { method: 'POST', body: JSON.stringify({ schools }) }),
   updateSchool: (id, data) => request(`/api/crm/schools/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteSchool: (id) => request(`/api/crm/schools/${id}`, { method: 'DELETE' }),
   getReports: () => request('/api/ai/reports'),

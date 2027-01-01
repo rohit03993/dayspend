@@ -19,6 +19,9 @@ import {
   Moon,
   Utensils,
   Smartphone,
+  Play,
+  Square,
+  Share2,
 } from 'lucide-react';
 import { api } from '../api.js';
 import {
@@ -79,6 +82,11 @@ export default function TodayTracker({ settings }) {
   // Smart post-save clubbing suggestion
   const [lastSavedTask, setLastSavedTask] = useState(null);
   const [pendingSuggestion, setPendingSuggestion] = useState(null);
+
+  // Live 60-min Focus Sprint Timer
+  const [sprintRunning, setSprintRunning] = useState(false);
+  const [sprintSecondsLeft, setSprintSecondsLeft] = useState(60 * 60);
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   // Modal / Drawer state
   const [modalOpen, setModalOpen] = useState(false);
@@ -181,6 +189,37 @@ export default function TodayTracker({ settings }) {
   }, [date]);
 
   useEffect(() => {
+    if (!sprintRunning) return;
+    const t = setInterval(() => {
+      setSprintSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setSprintRunning(false);
+          openModalForSlot(currentHour, currentHour);
+          return 60 * 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [sprintRunning, currentHour]);
+
+  function handleShareSummary() {
+    const contacted = logs.reduce((a, b) => a + (b.schools_contacted || 0), 0);
+    const closed = logs.reduce((a, b) => a + (b.schools_closed || 0), 0);
+    const avgF = logs.length
+      ? (logs.reduce((a, b) => a + (b.focus_score || 0), 0) / logs.length).toFixed(1)
+      : '0';
+    const text = `📊 *${date} Daily Scorecard*\n⏱️ Hours: ${totalLogged}h / ${targetHours}h (${pct}%)\n⭐ Avg Focus: ${avgF}/5\n📞 Schools Contacted: ${contacted}\n🏆 Schools Closed: ${closed}`;
+    if (navigator.share) {
+      navigator.share({ title: `${date} Scorecard`, text }).catch(() => {});
+    } else {
+      navigator.clipboard?.writeText(text);
+      setCopiedSummary(true);
+      setTimeout(() => setCopiedSummary(false), 2000);
+    }
+  }
+
+  useEffect(() => {
     const interval = setInterval(() => {
       const d = new Date();
       setNow(d);
@@ -197,13 +236,54 @@ export default function TodayTracker({ settings }) {
   }, [hourlyPing]);
 
   async function togglePing() {
+    const isNative = typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.();
     if (!hourlyPing) {
-      if ('Notification' in window && Notification.permission === 'default') {
+      if (isNative) {
+        try {
+          const { LocalNotifications } = await import('@capacitor/local-notifications');
+          const perm = await LocalNotifications.requestPermissions();
+          if (perm.display === 'granted') {
+            const pending = await LocalNotifications.getPending();
+            if (pending.notifications.length > 0) {
+              await LocalNotifications.cancel(pending);
+            }
+            const schedules = [];
+            for (let h = dayStart; h <= dayEnd; h++) {
+              schedules.push({
+                id: 100 + h,
+                title: '⏰ Hour Complete — Log Your Work!',
+                body: `Record or club what you accomplished (${formatHour(h)}).`,
+                schedule: { on: { hour: h, minute: 0 }, repeats: true, allowWhileIdle: true },
+              });
+            }
+            mealWindows.forEach((m, idx) => {
+              const mh = Math.floor(m.startMin / 60);
+              const mm = m.startMin % 60;
+              schedules.push({
+                id: 200 + idx,
+                title: `${m.icon} ${m.name} Time (${m.label})`,
+                body: 'Step away, eat well, and recharge for your next sprint.',
+                schedule: { on: { hour: mh, minute: mm }, repeats: true, allowWhileIdle: true },
+              });
+            });
+            await LocalNotifications.schedule({ notifications: schedules });
+          }
+        } catch {}
+      } else if ('Notification' in window && Notification.permission === 'default') {
         await Notification.requestPermission();
       }
       localStorage.setItem('hourly_ping', '1');
       setHourlyPing(true);
     } else {
+      if (isNative) {
+        try {
+          const { LocalNotifications } = await import('@capacitor/local-notifications');
+          const pending = await LocalNotifications.getPending();
+          if (pending.notifications.length > 0) {
+            await LocalNotifications.cancel(pending);
+          }
+        } catch {}
+      }
       localStorage.setItem('hourly_ping', '0');
       setHourlyPing(false);
     }
@@ -715,12 +795,38 @@ export default function TodayTracker({ settings }) {
           />
         </div>
 
-        <div className="flex items-center justify-between text-xs text-slate-500">
-          <span>
-            {totalPendingHours > 0 && isToday
-              ? `${totalPendingHours}h pending before ${formatHour(currentHour + 1)}`
-              : 'All caught up!'}
-          </span>
+        <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-slate-100 text-xs">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                if (sprintRunning) {
+                  setSprintRunning(false);
+                } else {
+                  setSprintSecondsLeft(60 * 60);
+                  setSprintRunning(true);
+                }
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-semibold border transition ${
+                sprintRunning
+                  ? 'bg-rose-50 border-rose-300 text-rose-700'
+                  : 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100'
+              }`}
+            >
+              {sprintRunning ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              {sprintRunning
+                ? `Sprint ${Math.floor(sprintSecondsLeft / 60)}:${String(sprintSecondsLeft % 60).padStart(2, '0')}`
+                : 'Start 1h Sprint'}
+            </button>
+
+            <button
+              onClick={handleShareSummary}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition"
+            >
+              <Share2 className="w-3 h-3 text-emerald-600" />
+              {copiedSummary ? 'Copied!' : 'Share Day'}
+            </button>
+          </div>
+
           <button
             onClick={() => setShowAllHours((v) => !v)}
             className="text-emerald-600 hover:underline font-medium"

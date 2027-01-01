@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Building2, Plus, Trophy, Phone, MapPin, Trash2, X } from 'lucide-react';
+import { Building2, Plus, Trophy, Phone, MapPin, Trash2, X, Upload } from 'lucide-react';
 import { api } from '../api.js';
 import { CRM_STAGES } from '../constants.js';
 
@@ -49,6 +49,35 @@ export default function CrmPipeline({ settings }) {
     load();
   }
 
+  async function handleCsvImport(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 0) return;
+
+    const parsed = [];
+    lines.forEach((line, idx) => {
+      const cols = line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+      if (idx === 0 && cols[0]?.toLowerCase().includes('name')) return;
+      if (!cols[0]) return;
+      parsed.push({
+        name: cols[0],
+        city: cols[1] || '',
+        contact_person: cols[2] || '',
+        phone: cols[3] || '',
+        stage: CRM_STAGES.includes(cols[4]) ? cols[4] : 'Lead',
+        notes: cols[5] || '',
+      });
+    });
+
+    if (parsed.length > 0) {
+      const res = await api.bulkImportSchools(parsed);
+      setSchools(res.schools || []);
+    }
+    e.target.value = '';
+  }
+
   const visible = filterStage === 'All' ? schools : schools.filter((s) => s.stage === filterStage);
 
   return (
@@ -66,13 +95,20 @@ export default function CrmPipeline({ settings }) {
               <span className="text-sm text-slate-500">/ {goal} Schools Closed ({pct}%)</span>
             </div>
           </div>
-          <button
-            onClick={() => setModalOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-white font-bold text-xs active:scale-95 transition"
-          >
-            <Plus className="w-4 h-4" />
-            Add School
-          </button>
+          <div className="flex items-center gap-2">
+            <label className="cursor-pointer flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-emerald-300 text-emerald-700 font-semibold text-xs active:scale-95 transition">
+              <Upload className="w-3.5 h-3.5" />
+              CSV
+              <input type="file" accept=".csv" onChange={handleCsvImport} className="hidden" />
+            </label>
+            <button
+              onClick={() => setModalOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs active:scale-95 transition"
+            >
+              <Plus className="w-4 h-4" />
+              Add School
+            </button>
+          </div>
         </div>
         <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
           <div className="h-full bg-emerald-400 rounded-full transition-all" style={{ width: `${pct}%` }} />

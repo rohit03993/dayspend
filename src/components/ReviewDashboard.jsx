@@ -66,42 +66,42 @@ export default function ReviewDashboard({ settings }) {
         <>
           {/* KPI Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-3.5">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <div className="bg-gradient-to-br from-emerald-50 to-white border border-emerald-200 shadow-sm rounded-2xl p-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-semibold">
                 <Clock className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Total Logged</span>
               </div>
-              <p className="text-2xl font-bold mt-1">{data.summary.totalHours}h</p>
-              <p className="text-[11px] text-slate-400">Avg {data.summary.avgHoursPerActiveDay}h / active day</p>
+              <p className="text-2xl font-extrabold text-emerald-950 mt-1">{data.summary.totalHours}h</p>
+              <p className="text-[11px] text-emerald-700/80">Avg {data.summary.avgHoursPerActiveDay}h / active day</p>
             </div>
 
-            <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-3.5">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <div className="bg-gradient-to-br from-sky-50 to-white border border-sky-200 shadow-sm rounded-2xl p-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-sky-700 font-semibold">
                 <Target className="w-3.5 h-3.5 text-sky-600" />
                 <span>Consistency</span>
               </div>
-              <p className="text-2xl font-bold mt-1">{data.summary.consistencyPct}%</p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-2xl font-extrabold text-sky-950 mt-1">{data.summary.consistencyPct}%</p>
+              <p className="text-[11px] text-sky-700/80">
                 {data.summary.daysHitTarget}/{data.numDays} days ≥ {data.targetHours}h
               </p>
             </div>
 
-            <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-3.5">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <div className="bg-gradient-to-br from-amber-50 to-white border border-amber-200 shadow-sm rounded-2xl p-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-amber-700 font-semibold">
                 <Flame className="w-3.5 h-3.5 text-amber-600" />
                 <span>Active Streak</span>
               </div>
-              <p className="text-2xl font-bold mt-1">{data.summary.currentStreak}d</p>
-              <p className="text-[11px] text-slate-400">Focus ★ {data.summary.avgFocus}/5</p>
+              <p className="text-2xl font-extrabold text-amber-950 mt-1">{data.summary.currentStreak}d</p>
+              <p className="text-[11px] text-amber-700/80">Focus ★ {data.summary.avgFocus}/5</p>
             </div>
 
-            <div className="bg-white shadow-sm border border-slate-200 rounded-2xl p-3.5">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <div className="bg-gradient-to-br from-violet-50 to-white border border-violet-200 shadow-sm rounded-2xl p-3.5">
+              <div className="flex items-center gap-1.5 text-xs text-violet-700 font-semibold">
                 <Award className="w-3.5 h-3.5 text-violet-600" />
                 <span>Outreach</span>
               </div>
-              <p className="text-2xl font-bold mt-1">{data.summary.totalSchoolsContacted}</p>
-              <p className="text-[11px] text-slate-400">{data.summary.totalSchoolsClosed} closed in period</p>
+              <p className="text-2xl font-extrabold text-violet-950 mt-1">{data.summary.totalSchoolsContacted}</p>
+              <p className="text-[11px] text-violet-700/80">{data.summary.totalSchoolsClosed} closed in period</p>
             </div>
           </div>
 

@@ -366,6 +366,40 @@ app.post('/api/crm/schools', (req, res) => {
   res.json({ school: created });
 });
 
+app.post('/api/crm/schools/bulk', (req, res) => {
+  const list = Array.isArray(req.body?.schools) ? req.body.schools : [];
+  if (list.length === 0) return res.status(400).json({ error: 'No schools provided' });
+
+  const insert = db.prepare(
+    `INSERT INTO crm_schools (name, city, contact_person, phone, stage, notes)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  );
+
+  let inserted = 0;
+  db.exec('BEGIN');
+  try {
+    for (const s of list) {
+      if (!s?.name?.trim()) continue;
+      insert.run(
+        s.name.trim(),
+        (s.city || '').trim(),
+        (s.contact_person || '').trim(),
+        (s.phone || '').trim(),
+        s.stage || 'Lead',
+        (s.notes || '').trim()
+      );
+      inserted++;
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  const schools = db.prepare('SELECT * FROM crm_schools ORDER BY updated_at DESC, id DESC').all();
+  res.json({ ok: true, inserted, schools });
+});
+
 app.put('/api/crm/schools/:id', (req, res) => {
   const id = Number(req.params.id);
   const existing = db.prepare('SELECT * FROM crm_schools WHERE id = ?').get(id);

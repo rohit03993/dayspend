@@ -17,6 +17,7 @@ const TABS = [
 
 export default function App() {
   const [tab, setTab] = useState('today');
+  const [themeBg, setThemeBg] = useState(() => localStorage.getItem('app_theme_bg') || 'white');
   const [settings, setSettings] = useState(null);
   const [pinLocked, setPinLocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -82,8 +83,22 @@ export default function App() {
     );
   }
 
+  const bgClass =
+    themeBg === 'cream'
+      ? 'bg-gradient-to-b from-amber-50/70 via-orange-50/30 to-white text-slate-900'
+      : themeBg === 'sky'
+        ? 'bg-gradient-to-b from-sky-50 via-indigo-50/30 to-white text-slate-900'
+        : 'bg-gradient-to-b from-slate-50 via-white to-emerald-50/40 text-slate-900';
+
+  function cycleThemeBg() {
+    const order = ['white', 'cream', 'sky'];
+    const next = order[(order.indexOf(themeBg) + 1) % order.length];
+    localStorage.setItem('app_theme_bg', next);
+    setThemeBg(next);
+  }
+
   return (
-    <div className="min-h-[100dvh] bg-gradient-to-b from-slate-50 via-white to-emerald-50/40 text-slate-900 pb-28">
+    <div className={`min-h-[100dvh] ${bgClass} pb-28`}>
       {/* Top Header */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -104,6 +119,13 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={cycleThemeBg}
+              title="Switch Background Theme"
+              className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+            >
+              {themeBg === 'white' ? '🎨 Light' : themeBg === 'cream' ? '🌻 Cream' : '🩵 Sky'}
+            </button>
             {!(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()) && (
               <a
                 href="/365-Tracker.apk"
