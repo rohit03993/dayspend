@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { isNativeAndroid, startNativeVoice } from '../native/phoneUsage.js';
 
 export function useVoiceInput({ lang = 'en-IN', onTranscript } = {}) {
   const [listening, setListening] = useState(false);
@@ -7,6 +8,10 @@ export function useVoiceInput({ lang = 'en-IN', onTranscript } = {}) {
   const recognitionRef = useRef(null);
 
   useEffect(() => {
+    if (isNativeAndroid()) {
+      setSupported(true);
+      return;
+    }
     const SpeechRecognition =
       typeof window !== 'undefined' &&
       (window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -29,12 +34,28 @@ export function useVoiceInput({ lang = 'en-IN', onTranscript } = {}) {
     setListening(false);
   }, []);
 
-  const start = useCallback(() => {
+  const start = useCallback(async () => {
     setError('');
+
+    if (isNativeAndroid()) {
+      setListening(true);
+      try {
+        const text = await startNativeVoice(lang);
+        if (text && onTranscript) {
+          onTranscript(text, true);
+        }
+      } catch (err) {
+        setError(err?.message || 'Microphone permission denied or voice unavailable.');
+      } finally {
+        setListening(false);
+      }
+      return;
+    }
+
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      setError('Voice typing requires Chrome on Android/Desktop over HTTPS or localhost.');
+      setError('Voice typing requires Chrome on Android/Desktop over HTTPS or the Android APK.');
       return;
     }
 

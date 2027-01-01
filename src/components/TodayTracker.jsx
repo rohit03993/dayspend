@@ -22,7 +22,15 @@ import {
   Play,
   Square,
   Share2,
+  RefreshCw,
 } from 'lucide-react';
+import {
+  isNativeAndroid,
+  hasUsagePermission,
+  requestUsagePermission,
+  getInstalledApps,
+  getTodayHourlyUsage,
+} from '../native/phoneUsage.js';
 import { api } from '../api.js';
 import {
   CATEGORIES,
@@ -87,6 +95,12 @@ export default function TodayTracker({ settings }) {
   const [sprintRunning, setSprintRunning] = useState(false);
   const [sprintSecondsLeft, setSprintSecondsLeft] = useState(60 * 60);
   const [copiedSummary, setCopiedSummary] = useState(false);
+
+  // Android Phone Usage & Installed Apps
+  const [usageGranted, setUsageGranted] = useState(false);
+  const [syncingPhone, setSyncingPhone] = useState(false);
+  const [appsModalOpen, setAppsModalOpen] = useState(false);
+  const [installedApps, setInstalledApps] = useState([]);
 
   // Modal / Drawer state
   const [modalOpen, setModalOpen] = useState(false);
@@ -184,8 +198,40 @@ export default function TodayTracker({ settings }) {
     }
   }
 
+  async function syncAndroidUsage() {
+    if (!isNativeAndroid()) return;
+    setSyncingPhone(true);
+    try {
+      const granted = await hasUsagePermission();
+      setUsageGranted(granted);
+      if (!granted) return;
+      const res = await getTodayHourlyUsage();
+      if (res?.items?.length > 0) {
+        const saved = await api.addPhoneUsage({ items: res.items });
+        setPhoneUsage(saved.usage || []);
+      }
+    } catch {
+      // ignore transient sync error
+    } finally {
+      setSyncingPhone(false);
+    }
+  }
+
+  async function openInstalledAppsModal() {
+    setAppsModalOpen(true);
+    if (isNativeAndroid() && installedApps.length === 0) {
+      try {
+        const res = await getInstalledApps();
+        setInstalledApps(res.apps || []);
+      } catch {}
+    }
+  }
+
   useEffect(() => {
     loadDay(date);
+    if (date === getTodayStr()) {
+      syncAndroidUsage();
+    }
   }, [date]);
 
   useEffect(() => {
@@ -302,6 +348,19 @@ export default function TodayTracker({ settings }) {
       map.get(u.hour).push(u);
     }
     return map;
+  }, [phoneUsage]);
+
+  const phoneTotals = useMemo(() => {
+    const totals = new Map();
+    let totalMins = 0;
+    for (const u of phoneUsage) {
+      totalMins += u.minutes || 0;
+      totals.set(u.app_name, (totals.get(u.app_name) || 0) + (u.minutes || 0));
+    }
+    const sorted = Array.from(totals.entries())
+      .map(([app_name, minutes]) => ({ app_name, minutes }))
+      .sort((a, b) => b.minutes - a.minutes);
+    return { totalMins, apps: sorted };
   }, [phoneUsage]);
 
   const skipRoutineHours = useMemo(() => {
@@ -837,6 +896,61 @@ export default function TodayTracker({ settings }) {
       </div>
 
       {/* Hourly Timeline */}
+      {(isNativeAndroid() || phoneTotals.totalMins > 0) && (
+        <div className="bg-gradient-to-r from-sky-50 via-white to-indigo-50 border border-sky-200 shadow-sm rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Smartphone className="w-5 h-5 text-sky-600 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-800">
+                {isNativeAndroid() && !usageGranted
+                  ? 'Enable Phone App Tracking'
+                  : `Phone Screen Time: ${Math.floor(phoneTotals.totalMins / 60)}h ${phoneTotals.totalMins % 60}m`}
+              </p>
+              <p className="text-[11px] text-slate-500 truncate">
+                {isNativeAndroid() && !usageGranted
+                  ? 'Grant Usage Access to auto-track all apps & time spent.'
+                  : phoneTotals.apps.length > 0
+                    ? phoneTotals.apps
+                        .slice(0, 3)
+                        .map((a) => `${a.app_name} (${a.minutes}m)`)
+                        .join(' • ')
+                    : 'Tap Sync to pull today’s Android app usage.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isNativeAndroid() && !usageGranted ? (
+              <button
+                onClick={requestUsagePermission}
+                className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs"
+              >
+                Grant Access
+              </button>
+            ) : (
+              <>
+                {isNativeAndroid() && (
+                  <button
+                    onClick={syncAndroidUsage}
+                    disabled={syncingPhone}
+                    className="p-2 rounded-xl bg-white border border-sky-200 text-sky-700 hover:bg-sky-50"
+                    title="Sync Phone Usage"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncingPhone ? 'animate-spin' : ''}`} />
+                  </button>
+                )}
+                <button
+                  onClick={openInstalledAppsModal}
+                  className="px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-sky-700 font-semibold text-xs hover:bg-sky-50"
+                >
+                  All Apps
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="space-y-2">
         {loading ? (
           <div className="text-center py-10 text-slate-400 text-sm">Loading schedule...</div>
@@ -1297,6 +1411,67 @@ export default function TodayTracker({ settings }) {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Phone Screen Time & Installed Apps Modal */}
+      {appsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-lg bg-white border-t sm:border border-slate-200 rounded-t-3xl sm:rounded-2xl p-5 pb-7 space-y-4 max-h-[85dvh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-base flex items-center gap-2 text-slate-900">
+                <Smartphone className="w-5 h-5 text-sky-600" />
+                Phone Activity & Installed Apps
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAppsModalOpen(false)}
+                className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:text-slate-900"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Today&apos;s App Usage ({Math.floor(phoneTotals.totalMins / 60)}h {phoneTotals.totalMins % 60}m)
+              </h3>
+              {phoneTotals.apps.length === 0 ? (
+                <p className="text-xs text-slate-400">No app usage recorded for this day yet.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {phoneTotals.apps.map((a) => (
+                    <div
+                      key={a.app_name}
+                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                    >
+                      <span className="font-semibold text-slate-800">{a.app_name}</span>
+                      <span className="font-bold text-sky-700">{a.minutes} min</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {isNativeAndroid() && (
+              <div className="space-y-2 pt-2 border-t border-slate-200">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  All Installed Apps ({installedApps.length})
+                </h3>
+                <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto">
+                  {installedApps.map((app) => (
+                    <div
+                      key={app.packageName}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-700 truncate"
+                      title={app.packageName}
+                    >
+                      {app.appName}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
