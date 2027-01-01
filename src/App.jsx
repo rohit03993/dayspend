@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, BarChart3, Building2, Sparkles, Settings as SettingsIcon, Lock } from 'lucide-react';
+import { Clock, BarChart3, Building2, Sparkles, Settings as SettingsIcon, Lock, Download } from 'lucide-react';
 import { api, setPin } from './api.js';
 import TodayTracker from './components/TodayTracker.jsx';
 import ReviewDashboard from './components/ReviewDashboard.jsx';
@@ -103,8 +103,20 @@ export default function App() {
             </div>
           </div>
 
-          {/* Desktop Tab Switcher */}
-          <nav className="hidden sm:flex items-center gap-1">
+          <div className="flex items-center gap-2">
+            {!(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()) && (
+              <a
+                href="/365-Tracker.apk"
+                download="365-Tracker.apk"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Get APK</span>
+              </a>
+            )}
+
+            {/* Desktop Tab Switcher */}
+            <nav className="hidden sm:flex items-center gap-1">
             {TABS.map((t) => {
               const Icon = t.icon;
               const active = tab === t.id;
@@ -121,7 +133,8 @@ export default function App() {
                 </button>
               );
             })}
-          </nav>
+            </nav>
+          </div>
         </div>
       </header>
 

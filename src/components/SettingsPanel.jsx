@@ -237,6 +237,26 @@ export default function SettingsPanel({ settings, onUpdated }) {
         </button>
       </form>
 
+      <div className="bg-gradient-to-r from-emerald-950/60 via-zinc-900 to-zinc-900 border border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div>
+          <h3 className="font-semibold text-xs text-emerald-300 flex items-center gap-1.5">
+            <Smartphone className="w-4 h-4" />
+            Download Android App (.apk)
+          </h3>
+          <p className="text-[11px] text-zinc-400 mt-0.5">
+            Install the native Android app connected to 365.paldigital.in.
+          </p>
+        </div>
+        <a
+          href={`${getServerUrl()}/365-Tracker.apk`}
+          download="365-Tracker.apk"
+          className="shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-zinc-950"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Download
+        </a>
+      </div>
+
       <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 flex items-center justify-between gap-3">
         <div>
           <h3 className="font-semibold text-xs text-zinc-200">Data Backup (JSON)</h3>
@@ -272,6 +292,26 @@ export default function SettingsPanel({ settings, onUpdated }) {
   "minutes": 25
 }`}
         </pre>
+      </div>
+
+      <div className="bg-gradient-to-r from-emerald-950/60 via-zinc-900 to-zinc-900 border border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div>
+          <h3 className="font-semibold text-xs text-emerald-300 flex items-center gap-1.5">
+            <Smartphone className="w-4 h-4" />
+            Download Android App (.apk)
+          </h3>
+          <p className="text-[11px] text-zinc-400 mt-0.5">
+            Install the native Android app connected to 365.paldigital.in.
+          </p>
+        </div>
+        <a
+          href={`${getServerUrl()}/365-Tracker.apk`}
+          download="365-Tracker.apk"
+          className="shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-zinc-950"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Download
+        </a>
       </div>
 
       <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 flex items-center justify-between gap-3">
