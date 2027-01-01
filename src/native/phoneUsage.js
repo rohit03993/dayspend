@@ -17,6 +17,11 @@ export async function requestUsagePermission() {
   await PhoneUsage.requestUsagePermission();
 }
 
+export async function openAppInfo() {
+  if (!isNativeAndroid()) return;
+  await PhoneUsage.openAppInfo();
+}
+
 export async function getInstalledApps() {
   if (!isNativeAndroid()) return { apps: [], count: 0 };
   return await PhoneUsage.getInstalledApps();

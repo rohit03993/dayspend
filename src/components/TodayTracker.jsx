@@ -28,6 +28,7 @@ import {
   isNativeAndroid,
   hasUsagePermission,
   requestUsagePermission,
+  openAppInfo,
   getInstalledApps,
   getTodayHourlyUsage,
 } from '../native/phoneUsage.js';
@@ -235,6 +236,22 @@ export default function TodayTracker({ settings }) {
       syncAndroidUsage();
     }
   }, [date]);
+
+  // Auto-recheck Usage Access when user returns from Android Settings
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    const onResume = () => {
+      if (document.visibilityState === 'visible') {
+        syncAndroidUsage();
+      }
+    };
+    document.addEventListener('visibilitychange', onResume);
+    window.addEventListener('focus', syncAndroidUsage);
+    return () => {
+      document.removeEventListener('visibilitychange', onResume);
+      window.removeEventListener('focus', syncAndroidUsage);
+    };
+  }, []);
 
   useEffect(() => {
     if (!sprintRunning) return;
@@ -933,12 +950,21 @@ export default function TodayTracker({ settings }) {
 
           <div className="flex items-center gap-1.5 shrink-0">
             {isNativeAndroid() && !usageGranted ? (
-              <button
-                onClick={requestUsagePermission}
-                className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs"
-              >
-                Grant Access
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={openAppInfo}
+                  title="On Android 13+, tap ⋮ -> Allow restricted settings first"
+                  className="px-2.5 py-1.5 rounded-xl bg-white border border-sky-200 text-sky-700 font-semibold text-xs"
+                >
+                  App Info
+                </button>
+                <button
+                  onClick={requestUsagePermission}
+                  className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs"
+                >
+                  Grant Access
+                </button>
+              </div>
             ) : (
               <>
                 {isNativeAndroid() && (
