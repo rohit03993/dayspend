@@ -203,21 +203,22 @@ export default function CrmPipeline({ settings }) {
 
       {/* Add School Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <form
             onSubmit={handleAdd}
-            className="w-full sm:max-w-md bg-white shadow-sm border-t sm:border border-slate-200 rounded-t-3xl sm:rounded-2xl p-5 pb-7 space-y-3 max-h-[88dvh] overflow-y-auto"
+            className="w-full sm:max-w-md bg-white shadow-2xl border-t sm:border border-slate-200 rounded-t-3xl sm:rounded-2xl max-h-[84dvh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="font-bold text-base">Add School Lead</h2>
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 shrink-0">
+              <h2 className="font-bold text-base text-slate-900">Add School Lead</h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-100 text-slate-500"
+                className="p-1.5 rounded-xl bg-slate-100 text-slate-500"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
             <input
               type="text"
               required
@@ -269,12 +270,15 @@ export default function CrmPipeline({ settings }) {
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
               className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm"
             />
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-white font-bold text-sm"
-            >
-              Save School
-            </button>
+            </div>
+            <div className="px-5 py-3.5 border-t border-slate-100 bg-white shrink-0">
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm"
+              >
+                Save School
+              </button>
+            </div>
           </form>
         </div>
       )}
