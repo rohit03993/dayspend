@@ -3,7 +3,7 @@ import { Save, CheckCircle2, KeyRound, Smartphone, Server, Download } from 'luci
 import { api, getServerUrl, setServerUrl } from '../api.js';
 import { formatHour } from '../constants.js';
 
-export default function SettingsPanel({ settings, onUpdated }) {
+export default function SettingsPanel({ settings, onUpdated, themeBg = 'white', onChangeThemeBg }) {
   const [form, setForm] = useState({
     user_name: settings?.user_name || 'Rohit',
     daily_target_hours: settings?.daily_target_hours || '13',
@@ -208,6 +208,32 @@ export default function SettingsPanel({ settings, onUpdated }) {
               <option value="gemini-2.5-flash">Gemini 2.5 Flash (Fast & Free-tier friendly)</option>
               <option value="gemini-2.5-pro">Gemini 2.5 Pro (Deepest Strategic Coaching)</option>
             </select>
+          </div>
+        </div>
+
+        <div className="border-t border-slate-200 pt-3 space-y-2">
+          <h3 className="text-sm font-semibold text-slate-800">
+            🎨 App Theme
+          </h3>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { id: 'white', label: '🎨 Clean White' },
+              { id: 'cream', label: '🌻 Warm Cream' },
+              { id: 'sky', label: '🩵 Sky Blue' },
+            ].map((t) => (
+              <button
+                type="button"
+                key={t.id}
+                onClick={() => onChangeThemeBg && onChangeThemeBg(t.id)}
+                className={`py-2 px-2.5 rounded-xl text-xs font-semibold border transition ${
+                  themeBg === t.id
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
         </div>
 

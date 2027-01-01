@@ -90,9 +90,7 @@ export default function App() {
         ? 'bg-gradient-to-b from-sky-50 via-indigo-50/30 to-white text-slate-900'
         : 'bg-gradient-to-b from-slate-50 via-white to-emerald-50/40 text-slate-900';
 
-  function cycleThemeBg() {
-    const order = ['white', 'cream', 'sky'];
-    const next = order[(order.indexOf(themeBg) + 1) % order.length];
+  function handleChangeThemeBg(next) {
     localStorage.setItem('app_theme_bg', next);
     setThemeBg(next);
   }
@@ -119,13 +117,6 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={cycleThemeBg}
-              title="Switch Background Theme"
-              className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
-            >
-              {themeBg === 'white' ? '🎨 Light' : themeBg === 'cream' ? '🌻 Cream' : '🩵 Sky'}
-            </button>
             {!(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()) && (
               <a
                 href="/365-Tracker.apk"
@@ -166,7 +157,14 @@ export default function App() {
         {tab === 'review' && <ReviewDashboard settings={settings} />}
         {tab === 'crm' && <CrmPipeline settings={settings} />}
         {tab === 'ai' && <AiCoach settings={settings} onGoSettings={() => setTab('settings')} />}
-        {tab === 'settings' && <SettingsPanel settings={settings} onUpdated={setSettings} />}
+        {tab === 'settings' && (
+          <SettingsPanel
+            settings={settings}
+            onUpdated={setSettings}
+            themeBg={themeBg}
+            onChangeThemeBg={handleChangeThemeBg}
+          />
+        )}
       </main>
 
       {/* Mobile Bottom Navigation */}
