@@ -244,13 +244,13 @@ export default function SettingsPanel({ settings, onUpdated, themeBg = 'white', 
           </h3>
           <input
             type="url"
-            placeholder="e.g. https://your-vps.com or http://192.168.1.5:3000"
+            placeholder="Auto: https://365.paldigital.in (leave blank)"
             value={serverUrlInput}
             onChange={(e) => setServerUrlInput(e.target.value)}
             className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm"
           />
-          <p className="text-[11px] text-slate-400">
-            Required in the Android APK so the phone app syncs with your PC or VPS server. Leave blank in browser.
+          <p className="text-[11px] text-slate-500">
+            Already auto-connected to <strong>https://365.paldigital.in</strong> inside the Android APK. Leave blank unless moving to another server.
           </p>
         </div>
 
@@ -263,20 +263,20 @@ export default function SettingsPanel({ settings, onUpdated, themeBg = 'white', 
         </button>
       </form>
 
-      <div className="bg-gradient-to-r from-emerald-950/60 via-zinc-900 to-zinc-900 border border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between gap-3">
+      <div className="bg-gradient-to-r from-emerald-50 via-white to-teal-50 border border-emerald-300 shadow-sm rounded-2xl p-4 flex items-center justify-between gap-3">
         <div>
-          <h3 className="font-semibold text-xs text-emerald-700 flex items-center gap-1.5">
-            <Smartphone className="w-4 h-4" />
+          <h3 className="font-semibold text-xs text-emerald-800 flex items-center gap-1.5">
+            <Smartphone className="w-4 h-4 text-emerald-600" />
             Download Android App (.apk)
           </h3>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-[11px] text-slate-600 mt-0.5">
             Install the native Android app connected to 365.paldigital.in.
           </p>
         </div>
         <a
           href={`${getServerUrl()}/365-Tracker.apk`}
           download="365-Tracker.apk"
-          className="shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold text-white"
+          className="shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white"
         >
           <Download className="w-3.5 h-3.5" />
           Download
@@ -320,20 +320,20 @@ export default function SettingsPanel({ settings, onUpdated, themeBg = 'white', 
         </pre>
       </div>
 
-      <div className="bg-gradient-to-r from-emerald-950/60 via-zinc-900 to-zinc-900 border border-emerald-500/40 rounded-2xl p-4 flex items-center justify-between gap-3">
+      <div className="bg-gradient-to-r from-emerald-50 via-white to-teal-50 border border-emerald-300 shadow-sm rounded-2xl p-4 flex items-center justify-between gap-3">
         <div>
-          <h3 className="font-semibold text-xs text-emerald-700 flex items-center gap-1.5">
-            <Smartphone className="w-4 h-4" />
+          <h3 className="font-semibold text-xs text-emerald-800 flex items-center gap-1.5">
+            <Smartphone className="w-4 h-4 text-emerald-600" />
             Download Android App (.apk)
           </h3>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-[11px] text-slate-600 mt-0.5">
             Install the native Android app connected to 365.paldigital.in.
           </p>
         </div>
         <a
           href={`${getServerUrl()}/365-Tracker.apk`}
           download="365-Tracker.apk"
-          className="shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold text-white"
+          className="shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white"
         >
           <Download className="w-3.5 h-3.5" />
           Download
