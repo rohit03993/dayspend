@@ -1,0 +1,1198 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  Plus,
+  Trash2,
+  Bell,
+  BellOff,
+  CheckCircle2,
+  Clock,
+  Sparkles,
+  X,
+  Mic,
+  MicOff,
+  AlertTriangle,
+  Zap,
+  CopyCheck,
+  Moon,
+  Utensils,
+  Smartphone,
+} from 'lucide-react';
+import { api } from '../api.js';
+import {
+  CATEGORIES,
+  QUICK_TEMPLATES,
+  formatHour,
+  formatHourShort,
+  getTodayStr,
+  shiftDate,
+} from '../constants.js';
+import { useVoiceInput } from '../hooks/useVoiceInput.js';
+
+function parseWindow(winStr) {
+  if (!winStr || !winStr.includes('-')) return null;
+  const [s, e] = winStr.split('-').map((p) => p.trim());
+  const [sh, sm] = s.split(':').map(Number);
+  const [eh, em] = e.split(':').map(Number);
+  if ([sh, sm, eh, em].some(Number.isNaN)) return null;
+  return { startMin: sh * 60 + sm, endMin: eh * 60 + em, label: `${s}–${e}`, startHour: sh };
+}
+
+function isRoutineSleepHour(h, sleepStart, sleepEnd) {
+  if (sleepStart > sleepEnd) {
+    return h >= sleepStart || h < sleepEnd;
+  }
+  return h >= sleepStart && h < sleepEnd;
+}
+
+function findPendingRanges(logs, rangeStart, rangeEnd, skipHoursSet) {
+  const loggedSet = new Set(logs.map((l) => l.hour));
+  const ranges = [];
+  let currentStart = null;
+
+  for (let h = rangeStart; h <= rangeEnd; h++) {
+    const shouldSkip = loggedSet.has(h) || (skipHoursSet && skipHoursSet.has(h));
+    if (!shouldSkip) {
+      if (currentStart === null) currentStart = h;
+    } else if (currentStart !== null) {
+      ranges.push({ start: currentStart, end: h - 1, span: h - currentStart });
+      currentStart = null;
+    }
+  }
+  if (currentStart !== null) {
+    ranges.push({ start: currentStart, end: rangeEnd, span: rangeEnd - currentStart + 1 });
+  }
+  return ranges;
+}
+
+export default function TodayTracker({ settings }) {
+  const [date, setDate] = useState(getTodayStr());
+  const [logs, setLogs] = useState([]);
+  const [phoneUsage, setPhoneUsage] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showAllHours, setShowAllHours] = useState(false);
+  const [hourlyPing, setHourlyPing] = useState(() => localStorage.getItem('hourly_ping') === '1');
+  const [now, setNow] = useState(() => new Date());
+
+  // Smart post-save clubbing suggestion
+  const [lastSavedTask, setLastSavedTask] = useState(null);
+  const [pendingSuggestion, setPendingSuggestion] = useState(null);
+
+  // Modal / Drawer state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [startHour, setStartHour] = useState(9);
+  const [endHour, setEndHour] = useState(9);
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('CRM Sales');
+  const [focusScore, setFocusScore] = useState(4);
+  const [notes, setNotes] = useState('');
+  const [schoolsContacted, setSchoolsContacted] = useState(0);
+  const [schoolsClosed, setSchoolsClosed] = useState(0);
+  const [saving, setSaving] = useState(false);
+
+  const targetHours = Number(settings?.daily_target_hours) || 13;
+  const dayStart = showAllHours ? 0 : Number(settings?.start_hour ?? 7);
+  const dayEnd = showAllHours ? 23 : Number(settings?.end_hour ?? 22);
+  const sleepStart = Number(settings?.sleep_start_hour ?? 23);
+  const sleepEnd = Number(settings?.sleep_end_hour ?? 6);
+  const yogaHour = Number(settings?.yoga_hour ?? 6);
+
+  const mealWindows = useMemo(() => {
+    const list = [];
+    const b = parseWindow(settings?.breakfast_window || '08:30-09:00');
+    const l = parseWindow(settings?.lunch_window || '13:30-14:00');
+    const d = parseWindow(settings?.dinner_window || '20:30-21:00');
+    if (b) list.push({ ...b, name: 'Breakfast', icon: '🍳' });
+    if (l) list.push({ ...l, name: 'Lunch', icon: '🍽️' });
+    if (d) list.push({ ...d, name: 'Dinner', icon: '🍲' });
+    return list;
+  }, [settings]);
+
+  const todayStr = getTodayStr();
+  const tomorrowStr = shiftDate(todayStr, 1);
+  const isToday = date === todayStr;
+  const isTomorrow = date === tomorrowStr;
+  const isFutureDate = date > todayStr;
+  const currentHour = now.getHours();
+  const currentMinute = now.getMinutes();
+  const minutesLeft = 60 - currentMinute;
+  const isLateNight = isToday && (currentHour > 22 || (currentHour === 22 && currentMinute >= 30));
+
+  // Voice input for Modal Title
+  const titleVoice = useVoiceInput({
+    lang: 'en-IN',
+    onTranscript: useCallback((text) => {
+      setTitle(text);
+    }, []),
+  });
+
+  // Voice input for Modal Notes
+  const notesVoice = useVoiceInput({
+    lang: 'en-IN',
+    onTranscript: useCallback((text) => {
+      setNotes(text);
+    }, []),
+  });
+
+  const pendingRangesRef = React.useRef([]);
+
+  // Quick Voice Log from Hero Card
+  const heroVoice = useVoiceInput({
+    lang: 'en-IN',
+    onTranscript: useCallback(
+      (text, isFinal) => {
+        setTitle(text);
+        if (isFinal) {
+          const ranges = pendingRangesRef.current;
+          const latestRange = ranges[ranges.length - 1];
+          if (latestRange) {
+            setStartHour(latestRange.start);
+            setEndHour(latestRange.end);
+          } else {
+            setStartHour(currentHour);
+            setEndHour(currentHour);
+          }
+          setModalOpen(true);
+        }
+      },
+      [currentHour]
+    ),
+  });
+
+  async function loadDay(targetDate) {
+    setLoading(true);
+    try {
+      const [logsData, usageData] = await Promise.all([
+        api.getLogs(targetDate),
+        api.getPhoneUsage(targetDate),
+      ]);
+      setLogs(logsData.logs || []);
+      setPhoneUsage(usageData.usage || []);
+      setPendingSuggestion(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadDay(date);
+  }, [date]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const d = new Date();
+      setNow(d);
+      if (hourlyPing && d.getMinutes() === 0 && d.getSeconds() < 2) {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification('⏰ Hour Complete — Log Your Work!', {
+            body: 'Tap to record or club your pending hours.',
+            icon: '/icon.svg',
+          });
+        }
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [hourlyPing]);
+
+  async function togglePing() {
+    if (!hourlyPing) {
+      if ('Notification' in window && Notification.permission === 'default') {
+        await Notification.requestPermission();
+      }
+      localStorage.setItem('hourly_ping', '1');
+      setHourlyPing(true);
+    } else {
+      localStorage.setItem('hourly_ping', '0');
+      setHourlyPing(false);
+    }
+  }
+
+  const logByHour = useMemo(() => {
+    const map = new Map();
+    for (const l of logs) map.set(l.hour, l);
+    return map;
+  }, [logs]);
+
+  const usageByHour = useMemo(() => {
+    const map = new Map();
+    for (const u of phoneUsage) {
+      if (!map.has(u.hour)) map.set(u.hour, []);
+      map.get(u.hour).push(u);
+    }
+    return map;
+  }, [phoneUsage]);
+
+  const skipRoutineHours = useMemo(() => {
+    const set = new Set();
+    for (let h = 0; h < 24; h++) {
+      if (isRoutineSleepHour(h, sleepStart, sleepEnd) || h === yogaHour) {
+        set.add(h);
+      }
+    }
+    return set;
+  }, [sleepStart, sleepEnd, yogaHour]);
+
+  const activeHoursList = useMemo(() => {
+    const list = [];
+    for (let h = dayStart; h <= dayEnd; h++) {
+      if (!showAllHours && isRoutineSleepHour(h, sleepStart, sleepEnd)) continue;
+      list.push(h);
+    }
+    return list;
+  }, [dayStart, dayEnd, showAllHours, sleepStart, sleepEnd]);
+
+  // Active meal window nudge (if current time is within meal window or 10m before)
+  const activeMeal = useMemo(() => {
+    if (!isToday) return null;
+    const nowMins = currentHour * 60 + currentMinute;
+    return mealWindows.find(
+      (m) => nowMins >= m.startMin - 10 && nowMins <= m.endMin
+    ) || null;
+  }, [isToday, currentHour, currentMinute, mealWindows]);
+
+  // Active sleep/yoga notice
+  const isSleepOrYogaNow = useMemo(() => {
+    if (!isToday) return null;
+    if (currentHour === yogaHour) return { label: 'Yoga & Exercise Time', icon: '🧘' };
+    if (isRoutineSleepHour(currentHour, sleepStart, sleepEnd)) {
+      return { label: 'Sleep & Recovery Window (11 PM – 7 AM)', icon: '🌙' };
+    }
+    return null;
+  }, [isToday, currentHour, yogaHour, sleepStart, sleepEnd]);
+
+  // Pending unlogged hours up to current hour (excluding sleep/yoga)
+  const pendingCheckEnd = isToday ? Math.min(dayEnd, currentHour) : dayEnd;
+  const pendingRanges = useMemo(() => {
+    if (pendingCheckEnd < dayStart) return [];
+    return findPendingRanges(logs, dayStart, pendingCheckEnd, skipRoutineHours);
+  }, [logs, dayStart, pendingCheckEnd, skipRoutineHours]);
+  pendingRangesRef.current = pendingRanges;
+
+  const totalPendingHours = useMemo(
+    () => pendingRanges.reduce((acc, r) => acc + r.span, 0),
+    [pendingRanges]
+  );
+
+  const latestPendingRange = pendingRanges[pendingRanges.length - 1] || null;
+
+  // Build timeline items: group consecutive hours sharing the same block_id
+  const timelineItems = useMemo(() => {
+    const items = [];
+    const seenBlocks = new Set();
+    for (let h = dayStart; h <= dayEnd; h++) {
+      const entry = logByHour.get(h);
+      if (entry && entry.block_id) {
+        if (seenBlocks.has(entry.block_id)) continue;
+        seenBlocks.add(entry.block_id);
+        const blockHours = logs
+          .filter((l) => l.block_id === entry.block_id)
+          .sort((a, b) => a.hour - b.hour);
+        const sH = blockHours[0].hour;
+        const eH = blockHours[blockHours.length - 1].hour;
+        const totalContacted = blockHours.reduce((a, b) => a + (b.schools_contacted || 0), 0);
+        const totalClosed = blockHours.reduce((a, b) => a + (b.schools_closed || 0), 0);
+        items.push({
+          type: 'block',
+          startHour: sH,
+          endHour: eH,
+          span: blockHours.length,
+          entry: { ...entry, schools_contacted: totalContacted, schools_closed: totalClosed },
+        });
+      } else if (entry) {
+        items.push({ type: 'single', startHour: h, endHour: h, span: 1, entry });
+      } else {
+        items.push({ type: 'empty', startHour: h, endHour: h, span: 1, entry: null });
+      }
+    }
+    return items;
+  }, [logByHour, logs, dayStart, dayEnd]);
+
+  const totalLogged = logs.length;
+  const pct = Math.min(100, Math.round((totalLogged / targetHours) * 100));
+
+  const paceInfo = useMemo(() => {
+    if (!isToday) return null;
+    const elapsedActive = activeHoursList.filter((h) => h <= currentHour).length;
+    const expectedByNow = Math.min(
+      targetHours,
+      Math.round((elapsedActive / Math.max(1, activeHoursList.length)) * targetHours)
+    );
+    const diff = totalLogged - expectedByNow;
+    if (totalLogged >= targetHours) {
+      return { label: '🏆 Target Hit!', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
+    }
+    if (diff >= 1) {
+      return { label: `⚡ +${diff}h Ahead`, cls: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' };
+    }
+    if (diff === 0) {
+      return { label: '🔥 On Pace', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' };
+    }
+    return { label: `⏱️ ${Math.abs(diff)}h Behind Pace`, cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' };
+  }, [isToday, activeHoursList, currentHour, targetHours, totalLogged]);
+
+  function openModalForSlot(sH, eH = sH, existing = null) {
+    setStartHour(sH);
+    setEndHour(eH);
+    if (existing) {
+      setTitle(existing.title);
+      setCategory(existing.category);
+      setFocusScore(existing.focus_score || 4);
+      setNotes(existing.notes || '');
+      setSchoolsContacted(existing.schools_contacted || 0);
+      setSchoolsClosed(existing.schools_closed || 0);
+    } else {
+      setTitle('');
+      setCategory('CRM Sales');
+      setFocusScore(4);
+      setNotes('');
+      setSchoolsContacted(0);
+      setSchoolsClosed(0);
+    }
+    setModalOpen(true);
+  }
+
+  async function handleSave(e) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setSaving(true);
+    try {
+      const payload = {
+        date,
+        startHour,
+        endHour,
+        title: title.trim(),
+        category,
+        focus_score: focusScore,
+        notes,
+        schools_contacted: schoolsContacted,
+        schools_closed: schoolsClosed,
+      };
+      const res = await api.saveLog(payload);
+      const updatedLogs = res.logs || [];
+      setLogs(updatedLogs);
+      setLastSavedTask(payload);
+      setModalOpen(false);
+
+      // Smart check: are there still pending unlogged hours before currentHour?
+      const checkUntil = isToday ? Math.min(dayEnd, currentHour) : dayEnd;
+      const remaining = findPendingRanges(updatedLogs, dayStart, checkUntil, skipRoutineHours);
+      if (remaining.length > 0) {
+        // Prefer the largest or most recent pending gap
+        const bestGap = remaining.reduce((a, b) => (b.span >= a.span ? b : a), remaining[0]);
+        setPendingSuggestion(bestGap);
+      } else {
+        setPendingSuggestion(null);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleClubWithLastTask(gap) {
+    if (!lastSavedTask || !gap) return;
+    setSaving(true);
+    try {
+      const res = await api.saveLog({
+        date,
+        startHour: gap.start,
+        endHour: gap.end,
+        title: lastSavedTask.title,
+        category: lastSavedTask.category,
+        focus_score: lastSavedTask.focus_score,
+        notes: lastSavedTask.notes,
+        schools_contacted: 0,
+        schools_closed: 0,
+      });
+      setLogs(res.logs || []);
+      setPendingSuggestion(null);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(item) {
+    const res = await api.deleteLog(date, item.startHour, item.entry?.block_id);
+    setLogs(res.logs || []);
+    setModalOpen(false);
+  }
+
+  function getCategoryStyle(catName) {
+    return CATEGORIES.find((c) => c.name === catName) || CATEGORIES[0];
+  }
+
+  const timeFormatted = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  return (
+    <div className="space-y-4">
+      {/* Top Date & Live Clock Bar */}
+      <div className="flex items-center justify-between gap-2 bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3">
+        <button
+          onClick={() => setDate(shiftDate(date, -1))}
+          className="p-2.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 active:scale-95 transition"
+          aria-label="Previous day"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+
+        <div className="flex flex-col items-center">
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+            className="bg-transparent text-center font-bold text-base text-zinc-100 focus:outline-none cursor-pointer"
+          />
+          <span className="text-xs text-zinc-400 flex items-center gap-1.5">
+            {isToday ? (
+              <>
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Live {timeFormatted} • {minutesLeft}m left in hour</span>
+              </>
+            ) : isTomorrow ? (
+              <span className="text-violet-400 font-semibold">✨ Tomorrow&apos;s Planner</span>
+            ) : isFutureDate ? (
+              <span className="text-violet-400 font-semibold">📅 Future Planner</span>
+            ) : (
+              'Viewing Past Day'
+            )}
+          </span>
+        </div>
+
+        <button
+          onClick={() => setDate(shiftDate(date, 1))}
+          className="p-2.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 active:scale-95 transition"
+          aria-label="Next day"
+        >
+          <ChevronRight className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Meal Time Nudge */}
+      {activeMeal && (
+        <div className="bg-gradient-to-r from-cyan-950/60 via-zinc-900 to-zinc-900 border border-cyan-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">{activeMeal.icon}</span>
+            <div>
+              <p className="text-xs font-bold text-cyan-300 uppercase tracking-wider">
+                {activeMeal.name} Window ({activeMeal.label})
+              </p>
+              <p className="text-xs text-zinc-300">
+                Time to step away, eat well, and recharge for your next sprint.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              setStartHour(currentHour);
+              setEndHour(currentHour);
+              setTitle(`${activeMeal.name} Break`);
+              setCategory('Break / Rest');
+              setFocusScore(4);
+              setModalOpen(true);
+            }}
+            className="shrink-0 px-3 py-2 rounded-xl bg-cyan-500 text-zinc-950 font-bold text-xs"
+          >
+            Log Break
+          </button>
+        </div>
+      )}
+
+      {/* Late-Night Smart "Plan Tomorrow" Prompt (after 10:30 PM) */}
+      {isLateNight && (
+        <div className="bg-gradient-to-br from-violet-950/70 via-zinc-900 to-zinc-900 border border-violet-500/50 rounded-2xl p-4 space-y-3 shadow-lg shadow-violet-950/20">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 text-[11px] font-bold">
+                🌙 Wind-Down Time ({timeFormatted})
+              </span>
+              <h2 className="text-base font-bold text-zinc-100">
+                Ready to plan tomorrow ({tomorrowStr})?
+              </h2>
+              <p className="text-xs text-zinc-400">
+                Block your morning calls, CRM demos, and deep dev hours now—they&apos;ll be waiting for you tomorrow morning.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setDate(tomorrowStr)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-bold text-xs active:scale-95 transition"
+            >
+              <Sparkles className="w-4 h-4" />
+              Open Tomorrow&apos;s Planner
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sleep / Yoga Window Notice */}
+      {isSleepOrYogaNow && (
+        <div className="bg-indigo-950/40 border border-indigo-500/30 rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 text-xs text-indigo-200">
+            <Moon className="w-4 h-4 text-indigo-400 shrink-0" />
+            <span>
+              <strong>{isSleepOrYogaNow.icon} {isSleepOrYogaNow.label}</strong> — Routine hours are excluded from pending work alerts.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Smart Time-Aware Prompt Card */}
+      {isToday && latestPendingRange && (
+        <div className="bg-gradient-to-br from-amber-500/15 via-zinc-900 to-zinc-900 border border-amber-500/40 rounded-2xl p-4 space-y-3 shadow-lg shadow-amber-950/10">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-bold">
+                  <Zap className="w-3 h-3" />
+                  {totalPendingHours}h Pending Today
+                </span>
+                <span className="text-xs text-zinc-400">
+                  {formatHourShort(latestPendingRange.start)} – {formatHourShort(latestPendingRange.end + 1)}
+                </span>
+              </div>
+              <h2 className="text-sm sm:text-base font-bold text-zinc-100">
+                What did you do from {formatHour(latestPendingRange.start)} to{' '}
+                {latestPendingRange.end === currentHour ? 'Now' : formatHour(latestPendingRange.end + 1)}?
+              </h2>
+              <p className="text-xs text-zinc-400">
+                Tap the mic to speak in English or club all {latestPendingRange.span} pending hour
+                {latestPendingRange.span > 1 ? 's' : ''} at once.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={heroVoice.start}
+              title="Voice Log in English"
+              className={`shrink-0 p-3 rounded-2xl border transition active:scale-95 ${
+                heroVoice.listening
+                  ? 'bg-red-500 border-red-400 text-white animate-pulse'
+                  : 'bg-zinc-800 border-zinc-700 text-emerald-400 hover:bg-zinc-700'
+              }`}
+            >
+              {heroVoice.listening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+            </button>
+          </div>
+
+          {heroVoice.listening && (
+            <div className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2">
+              Listening in English... Speak what you worked on (e.g., "Called 20 schools and did 2 CRM demos")
+            </div>
+          )}
+          {heroVoice.error && (
+            <div className="text-xs text-amber-300 bg-amber-500/10 rounded-xl px-3 py-2">
+              {heroVoice.error}
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => openModalForSlot(latestPendingRange.start, latestPendingRange.end)}
+              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold text-xs active:scale-95 transition"
+            >
+              <Layers className="w-4 h-4" />
+              {latestPendingRange.span > 1
+                ? `Club ${latestPendingRange.span}h (${formatHourShort(latestPendingRange.start)}–${formatHourShort(latestPendingRange.end + 1)})`
+                : `Log ${formatHour(latestPendingRange.start)}`}
+            </button>
+            <button
+              onClick={() => openModalForSlot(currentHour, currentHour)}
+              className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xs transition"
+            >
+              <Clock className="w-3.5 h-3.5 text-emerald-400" />
+              Just This Hour ({formatHourShort(currentHour)})
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Post-Save Smart Pending-Hours Clubbing Prompt */}
+      {pendingSuggestion && (
+        <div className="bg-emerald-950/50 border border-emerald-500/40 rounded-2xl p-3.5 space-y-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-bold text-emerald-300">
+                  Smart Check: {pendingSuggestion.span} pending hour{pendingSuggestion.span > 1 ? 's' : ''} still unlogged (
+                  {formatHourShort(pendingSuggestion.start)} – {formatHourShort(pendingSuggestion.end + 1)})
+                </p>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  Want to club those {pendingSuggestion.span} hours now?
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => setPendingSuggestion(null)}
+              className="p-1 text-zinc-400 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => {
+                openModalForSlot(pendingSuggestion.start, pendingSuggestion.end);
+                setPendingSuggestion(null);
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              Club {formatHourShort(pendingSuggestion.start)}–{formatHourShort(pendingSuggestion.end + 1)}
+            </button>
+            {lastSavedTask && (
+              <button
+                onClick={() => handleClubWithLastTask(pendingSuggestion)}
+                disabled={saving}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xs border border-zinc-700"
+              >
+                <CopyCheck className="w-3.5 h-3.5 text-emerald-400" />
+                Same as "{lastSavedTask.title.slice(0, 22)}{lastSavedTask.title.length > 22 ? '…' : ''}"
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Daily Progress Card */}
+      <div className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
+              {isFutureDate ? 'Planned Hours' : 'Daily Target Progress'}
+            </p>
+            <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
+              <span className="text-2xl font-extrabold text-white">{totalLogged}h</span>
+              <span className="text-xs text-zinc-400">/ {targetHours}h goal ({pct}%)</span>
+              {paceInfo && (
+                <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${paceInfo.cls}`}>
+                  {paceInfo.label}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={togglePing}
+              title="Hourly Reminder"
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition ${
+                hourlyPing
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                  : 'bg-zinc-800 border-zinc-700 text-zinc-400'
+              }`}
+            >
+              {hourlyPing ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{hourlyPing ? 'Ping On' : 'Ping Off'}</span>
+            </button>
+            <button
+              onClick={() => {
+                const firstActive = activeHoursList[0] ?? dayStart;
+                const lastActive = activeHoursList[activeHoursList.length - 1] ?? dayEnd;
+                const clampedEnd = isToday
+                  ? Math.min(lastActive, Math.max(firstActive, currentHour))
+                  : Math.min(lastActive, firstActive + 2);
+                const clampedStart = Math.max(firstActive, clampedEnd - 2);
+                openModalForSlot(clampedStart, clampedEnd);
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs active:scale-95 transition"
+            >
+              <Layers className="w-4 h-4" />
+              {isFutureDate ? 'Plan & Club' : 'Club Hours'}
+            </button>
+          </div>
+        </div>
+
+        <div className="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${
+              pct >= 100 ? 'bg-emerald-400' : 'bg-gradient-to-r from-emerald-500 to-cyan-400'
+            }`}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+
+        <div className="flex items-center justify-between text-xs text-zinc-400">
+          <span>
+            {totalPendingHours > 0 && isToday
+              ? `${totalPendingHours}h pending before ${formatHour(currentHour + 1)}`
+              : 'All caught up!'}
+          </span>
+          <button
+            onClick={() => setShowAllHours((v) => !v)}
+            className="text-emerald-400 hover:underline font-medium"
+          >
+            {showAllHours ? 'Active Window' : 'Full 24h'}
+          </button>
+        </div>
+      </div>
+
+      {/* Hourly Timeline */}
+      <div className="space-y-2">
+        {loading ? (
+          <div className="text-center py-10 text-zinc-500 text-sm">Loading schedule...</div>
+        ) : (
+          timelineItems.map((item) => {
+            const isCurrent = isToday && currentHour >= item.startHour && currentHour <= item.endHour;
+            const isPast = isToday && item.endHour < currentHour;
+            const isFuture = isToday && item.startHour > currentHour;
+            const isSleep = isRoutineSleepHour(item.startHour, sleepStart, sleepEnd);
+            const isYoga = item.startHour === yogaHour;
+            const mealTag = mealWindows.find((m) => m.startHour === item.startHour);
+            const hourApps = [];
+            for (let h = item.startHour; h <= item.endHour; h++) {
+              const apps = usageByHour.get(h);
+              if (apps) hourApps.push(...apps);
+            }
+
+            if (item.type === 'empty') {
+              return (
+                <button
+                  key={item.startHour}
+                  onClick={() => openModalForSlot(item.startHour, item.startHour)}
+                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl border text-left transition active:scale-[0.99] ${
+                    isCurrent
+                      ? 'bg-emerald-950/35 border-emerald-500/60 ring-1 ring-emerald-500/20'
+                      : isSleep || isYoga
+                        ? 'bg-indigo-950/15 border-indigo-500/20 opacity-75'
+                        : isPast
+                          ? 'bg-amber-950/15 border-amber-500/25 hover:border-amber-500/50'
+                          : 'bg-zinc-900/40 border-zinc-800/60 hover:border-zinc-700 opacity-75'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`text-xs font-mono w-16 shrink-0 ${
+                        isCurrent
+                          ? 'text-emerald-400 font-bold'
+                          : isSleep || isYoga
+                            ? 'text-indigo-300'
+                            : isPast
+                              ? 'text-amber-300 font-medium'
+                              : 'text-zinc-500'
+                      }`}
+                    >
+                      {formatHour(item.startHour)}
+                    </span>
+
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {isCurrent && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase">
+                            Live Now
+                          </span>
+                        )}
+                        {isSleep && (
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">
+                            🌙 Sleep
+                          </span>
+                        )}
+                        {isYoga && (
+                          <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-semibold">
+                            🧘 Yoga / Exercise
+                          </span>
+                        )}
+                        {!isSleep && !isYoga && isPast && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-semibold">
+                            Pending
+                          </span>
+                        )}
+                        {mealTag && (
+                          <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-medium">
+                            {mealTag.icon} {mealTag.name} ({mealTag.label})
+                          </span>
+                        )}
+                        {!isSleep && !isYoga && (isFuture || isFutureDate) && !mealTag && (
+                          <span className="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300 text-[10px] font-semibold">
+                            Plan
+                          </span>
+                        )}
+                        <span className="text-xs sm:text-sm text-zinc-400 truncate">
+                          {isCurrent
+                            ? `Tap or use mic (${minutesLeft}m left)`
+                            : isSleep || isYoga
+                              ? 'Routine rest (tap to override)'
+                              : isFutureDate
+                                ? 'Tap to schedule or club hours'
+                                : isPast
+                                  ? 'Tap to log or club'
+                                  : 'Plan ahead'}
+                        </span>
+                      </div>
+                      {hourApps.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px] text-zinc-400">
+                          <Smartphone className="w-3 h-3 text-cyan-400" />
+                          {hourApps.slice(0, 3).map((a) => (
+                            <span key={a.id} className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">
+                              {a.app_name}: {a.minutes}m
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {isCurrent && (
+                        <div className="w-36 h-1 bg-zinc-800 rounded-full mt-1.5 overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-400 rounded-full"
+                            style={{ width: `${Math.round((currentMinute / 60) * 100)}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <Plus className={`w-4 h-4 shrink-0 ${isPast && !isSleep && !isYoga ? 'text-amber-400' : 'text-zinc-600'}`} />
+                </button>
+              );
+            }
+
+            const cat = getCategoryStyle(item.entry.category);
+            return (
+              <div
+                key={`${item.startHour}-${item.endHour}`}
+                onClick={() => openModalForSlot(item.startHour, item.endHour, item.entry)}
+                className={`cursor-pointer rounded-2xl border p-3.5 transition active:scale-[0.99] ${
+                  item.span > 1
+                    ? 'bg-gradient-to-r from-emerald-950/35 via-zinc-900 to-zinc-900 border-emerald-500/40'
+                    : isCurrent
+                      ? 'bg-zinc-900 border-emerald-500/60 ring-1 ring-emerald-500/20'
+                      : 'bg-zinc-900/90 border-zinc-800 hover:border-zinc-700'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="flex flex-col items-start w-16 shrink-0">
+                      <span className="text-xs font-mono text-zinc-200 font-bold">
+                        {formatHourShort(item.startHour)}
+                        {item.span > 1 ? `–${formatHourShort(item.endHour + 1)}` : ''}
+                      </span>
+                      {item.span > 1 && (
+                        <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                          <Layers className="w-2.5 h-2.5" />
+                          {item.span}h Club
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-semibold text-sm text-zinc-100">{item.entry.title}</h3>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${cat.color}`}>
+                          {item.entry.category}
+                        </span>
+                      </div>
+                      {item.entry.notes && (
+                        <p className="text-xs text-zinc-400 mt-1 line-clamp-2">{item.entry.notes}</p>
+                      )}
+                      {(item.entry.schools_contacted > 0 || item.entry.schools_closed > 0) && (
+                        <div className="flex items-center gap-3 mt-1.5 text-[11px] text-emerald-300 font-medium">
+                          {item.entry.schools_contacted > 0 && (
+                            <span>📞 {item.entry.schools_contacted} schools contacted</span>
+                          )}
+                          {item.entry.schools_closed > 0 && (
+                            <span>🏆 {item.entry.schools_closed} closed!</span>
+                          )}
+                        </div>
+                      )}
+                      {hourApps.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1.5 text-[10px] text-zinc-400">
+                          <Smartphone className="w-3 h-3 text-cyan-400" />
+                          {hourApps.slice(0, 4).map((a) => (
+                            <span key={a.id} className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">
+                              {a.app_name}: {a.minutes}m
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0 text-xs text-amber-400 font-semibold">
+                    <span>★ {item.entry.focus_score}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Log / Club Hours Modal with Voice Typing */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form
+            onSubmit={handleSave}
+            className="w-full sm:max-w-lg bg-zinc-900 border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-2xl p-5 pb-7 space-y-4 max-h-[88dvh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Clock className="w-5 h-5 text-emerald-400" />
+                <h2 className="font-bold text-base">
+                  {endHour > startHour
+                    ? `Club ${endHour - startHour + 1} Hours (${formatHourShort(startHour)} – ${formatHourShort(endHour + 1)})`
+                    : `Log Hour (${formatHour(startHour)})`}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  titleVoice.stop();
+                  notesVoice.stop();
+                  setModalOpen(false);
+                }}
+                className="p-1.5 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modern Pill-Based Hour & Club Range Picker (No Night Hours) */}
+            <div className="bg-zinc-950/80 p-3.5 rounded-2xl border border-zinc-800/90 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
+                  1. Pick Start Time
+                </span>
+                <span className="text-xs font-semibold text-emerald-400">
+                  {formatHour(startHour)} → {formatHour(endHour + 1)} ({endHour - startHour + 1}h)
+                </span>
+              </div>
+
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {activeHoursList.map((h) => {
+                  const isSelected = h === startHour;
+                  const isInRange = h >= startHour && h <= endHour;
+                  return (
+                    <button
+                      type="button"
+                      key={h}
+                      onClick={() => {
+                        const span = Math.max(0, endHour - startHour);
+                        const maxEnd = activeHoursList[activeHoursList.length - 1] ?? 22;
+                        setStartHour(h);
+                        setEndHour(Math.min(maxEnd, h + span));
+                      }}
+                      className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${
+                        isSelected
+                          ? 'bg-emerald-500 border-emerald-400 text-zinc-950 shadow-sm'
+                          : isInRange
+                            ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                            : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {formatHourShort(h)}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">
+                  2. Club Duration
+                </span>
+                <div className="flex gap-1.5 flex-wrap">
+                  {[1, 2, 3, 4, 5].map((hrs) => {
+                    const maxEnd = activeHoursList[activeHoursList.length - 1] ?? 22;
+                    const targetEnd = Math.min(maxEnd, startHour + hrs - 1);
+                    const active = endHour - startHour + 1 === hrs;
+                    return (
+                      <button
+                        type="button"
+                        key={hrs}
+                        onClick={() => setEndHour(targetEnd)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 ${
+                          active
+                            ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                            : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700'
+                        }`}
+                      >
+                        {hrs}h{hrs > 1 ? ' Club' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Templates */}
+            <div>
+              <p className="text-[11px] text-zinc-400 mb-1.5 flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-emerald-400" /> Quick Fill
+              </p>
+              <div className="flex gap-1.5 flex-wrap">
+                {QUICK_TEMPLATES.map((tpl) => (
+                  <button
+                    type="button"
+                    key={tpl.title}
+                    onClick={() => {
+                      setTitle(tpl.title);
+                      setCategory(tpl.category);
+                      setFocusScore(tpl.focus);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 transition"
+                  >
+                    {tpl.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Title with Voice Typing Mic */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs text-zinc-400">What did you work on?</label>
+                <span className="text-[10px] text-zinc-500">
+                  {titleVoice.listening ? '🔴 Listening (English)...' : 'Tap mic to speak'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Speak or type: e.g., Called 25 CBSE schools..."
+                  className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+                />
+                <button
+                  type="button"
+                  onClick={titleVoice.start}
+                  title="Voice typing (English)"
+                  className={`p-2.5 rounded-xl border transition active:scale-95 ${
+                    titleVoice.listening
+                      ? 'bg-red-500 border-red-400 text-white animate-pulse'
+                      : 'bg-zinc-800 border-zinc-700 text-emerald-400 hover:bg-zinc-700'
+                  }`}
+                >
+                  {titleVoice.listening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                </button>
+              </div>
+              {titleVoice.error && (
+                <p className="text-[11px] text-amber-300 mt-1">{titleVoice.error}</p>
+              )}
+            </div>
+
+            {/* Category */}
+            <div>
+              <label className="text-xs text-zinc-400 block mb-1.5">Category</label>
+              <div className="flex flex-wrap gap-1.5">
+                {CATEGORIES.map((c) => (
+                  <button
+                    type="button"
+                    key={c.name}
+                    onClick={() => setCategory(c.name)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
+                      category === c.name
+                        ? c.color
+                        : 'bg-zinc-950 border-zinc-800 text-zinc-400'
+                    }`}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Focus & CRM Outreach Counters */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <div>
+                <label className="text-[11px] text-zinc-400 block mb-1">Focus (1–5)</label>
+                <select
+                  value={focusScore}
+                  onChange={(e) => setFocusScore(Number(e.target.value))}
+                  className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-2.5 py-2 text-sm"
+                >
+                  {[5, 4, 3, 2, 1].map((s) => (
+                    <option key={s} value={s}>
+                      ★ {s} {s === 5 ? 'Deep' : s === 1 ? 'Low' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] text-zinc-400 block mb-1">Schools Called</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={schoolsContacted}
+                  onChange={(e) => setSchoolsContacted(Number(e.target.value))}
+                  className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-2.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-zinc-400 block mb-1">Closed Won</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={schoolsClosed}
+                  onChange={(e) => setSchoolsClosed(Number(e.target.value))}
+                  className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-2.5 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            {/* Notes with Voice Typing Mic */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs text-zinc-400">Notes (optional)</label>
+                {notesVoice.listening && (
+                  <span className="text-[10px] text-red-400">🔴 Listening...</span>
+                )}
+              </div>
+              <div className="flex items-start gap-2">
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Key wins, blockers, or next follow-up..."
+                  className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500"
+                />
+                <button
+                  type="button"
+                  onClick={notesVoice.start}
+                  title="Voice typing for notes"
+                  className={`p-2.5 rounded-xl border transition active:scale-95 ${
+                    notesVoice.listening
+                      ? 'bg-red-500 border-red-400 text-white animate-pulse'
+                      : 'bg-zinc-800 border-zinc-700 text-emerald-400 hover:bg-zinc-700'
+                  }`}
+                >
+                  {notesVoice.listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              {logByHour.has(startHour) ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleDelete({
+                      startHour,
+                      entry: logByHour.get(startHour),
+                    })
+                  }
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-red-500/15 text-red-400 hover:bg-red-500/25 text-xs font-semibold"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Clear
+                </button>
+              ) : (
+                <div />
+              )}
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm active:scale-95 transition disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                {saving ? 'Saving...' : 'Save Block'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

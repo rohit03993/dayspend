@@ -1,0 +1,9 @@
+{
+  "appId": "com.rohit.tracker365",
+  "appName": "365 Tracker",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}

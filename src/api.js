@@ -1,0 +1,61 @@
+function getPin() {
+  return localStorage.getItem('tracker_app_pin') || '';
+}
+
+export function setPin(pin) {
+  if (pin) localStorage.setItem('tracker_app_pin', pin);
+  else localStorage.removeItem('tracker_app_pin');
+}
+
+export function getServerUrl() {
+  return (localStorage.getItem('tracker_server_url') || '').replace(/\/+$/, '');
+}
+
+export function setServerUrl(url) {
+  const clean = (url || '').trim().replace(/\/+$/, '');
+  if (clean) localStorage.setItem('tracker_server_url', clean);
+  else localStorage.removeItem('tracker_server_url');
+}
+
+async function request(url, options = {}) {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {}),
+  };
+  const pin = getPin();
+  if (pin) headers['x-app-pin'] = pin;
+
+  const fullUrl = url.startsWith('http') ? url : `${getServerUrl()}${url}`;
+  const res = await fetch(fullUrl, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+export const api = {
+  health: () => request('/api/health'),
+  verifyPin: (pin) => request('/api/auth/verify', { method: 'POST', body: JSON.stringify({ pin }) }),
+  getSettings: () => request('/api/settings'),
+  updateSettings: (data) => request('/api/settings', { method: 'PUT', body: JSON.stringify(data) }),
+  getLogs: (date) => request(`/api/logs?date=${encodeURIComponent(date)}`),
+  saveLog: (payload) => request('/api/logs', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteLog: (date, hour, blockId) =>
+    request(`/api/logs/${date}/${hour}${blockId ? `?blockId=${encodeURIComponent(blockId)}` : ''}`, {
+      method: 'DELETE',
+    }),
+  getPhoneUsage: (date) => request(`/api/phone-usage?date=${encodeURIComponent(date)}`),
+  addPhoneUsage: (payload) => request('/api/phone-usage', { method: 'POST', body: JSON.stringify(payload) }),
+  deletePhoneUsage: (id) => request(`/api/phone-usage/${id}`, { method: 'DELETE' }),
+  getAnalytics: (range, endDate) =>
+    request(`/api/analytics?range=${encodeURIComponent(range)}&endDate=${encodeURIComponent(endDate)}`),
+  getSchools: () => request('/api/crm/schools'),
+  addSchool: (data) => request('/api/crm/schools', { method: 'POST', body: JSON.stringify(data) }),
+  updateSchool: (id, data) => request(`/api/crm/schools/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteSchool: (id) => request(`/api/crm/schools/${id}`, { method: 'DELETE' }),
+  getReports: () => request('/api/ai/reports'),
+  generateReport: (payload) => request('/api/ai/report', { method: 'POST', body: JSON.stringify(payload) }),
+};
