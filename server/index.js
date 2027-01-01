@@ -172,6 +172,15 @@ app.put('/api/settings', (req, res) => {
 });
 
 // --- HOURLY LOGS (SINGLE & CLUBBED) ---
+function isPastEditLocked(dateStr) {
+  const todayStr = getLocalDateStr();
+  const todayMs = Date.parse(`${todayStr}T00:00:00Z`);
+  const targetMs = Date.parse(`${dateStr}T00:00:00Z`);
+  if (Number.isNaN(targetMs)) return false;
+  const diffDays = Math.floor((todayMs - targetMs) / 86400000);
+  return diffDays > 3;
+}
+
 app.get('/api/logs', (req, res) => {
   const date = req.query.date || getLocalDateStr();
   const rows = db
@@ -195,6 +204,11 @@ app.post('/api/logs', (req, res) => {
 
   if (!date || startHour === undefined || !title?.trim()) {
     return res.status(400).json({ error: 'date, startHour, and title are required' });
+  }
+  if (isPastEditLocked(date)) {
+    return res.status(403).json({
+      error: `Past data is locked after 3 days (72h deadline). ${date} can no longer be edited.`,
+    });
   }
 
   const sHour = Number(startHour);
@@ -259,6 +273,11 @@ app.post('/api/logs', (req, res) => {
 app.delete('/api/logs/:date/:hour', (req, res) => {
   const { date, hour } = req.params;
   const { blockId } = req.query;
+  if (isPastEditLocked(date)) {
+    return res.status(403).json({
+      error: `Past data is locked after 3 days (72h deadline). ${date} can no longer be modified.`,
+    });
+  }
 
   if (blockId) {
     db.prepare('DELETE FROM hour_logs WHERE user_id = ? AND date = ? AND block_id = ?').run(

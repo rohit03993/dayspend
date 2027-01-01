@@ -137,6 +137,8 @@ export default function TodayTracker({ settings }) {
   const isToday = date === todayStr;
   const isTomorrow = date === tomorrowStr;
   const isFutureDate = date > todayStr;
+  const daysOld = Math.floor((Date.parse(`${todayStr}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000);
+  const isLockedPast = daysOld > 3;
   const currentHour = now.getHours();
   const currentMinute = now.getMinutes();
   const minutesLeft = 60 - currentMinute;
@@ -472,6 +474,7 @@ export default function TodayTracker({ settings }) {
   }, [isToday, activeHoursList, currentHour, targetHours, totalLogged]);
 
   function openModalForSlot(sH, eH = sH, existing = null) {
+    if (isLockedPast) return;
     setStartHour(sH);
     setEndHour(eH);
     if (existing) {
@@ -606,6 +609,15 @@ export default function TodayTracker({ settings }) {
           <ChevronRight className="w-5 h-5" />
         </button>
       </div>
+
+      {/* 3-Day (72h) Past Edit Lock Banner */}
+      {isLockedPast && (
+        <div className="bg-slate-100 border border-slate-300 rounded-2xl px-4 py-3 flex items-center justify-between gap-2 text-xs text-slate-700">
+          <span>
+            🔒 <strong>Read-Only Mode:</strong> Past data is locked after 3 days (72h deadline).
+          </span>
+        </div>
+      )}
 
       {/* Meal Time Nudge */}
       {activeMeal && (
@@ -1140,15 +1152,16 @@ export default function TodayTracker({ settings }) {
 
       {/* Log / Club Hours Modal with Voice Typing */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
           <form
             onSubmit={handleSave}
-            className="w-full sm:max-w-lg bg-white shadow-sm border-t sm:border border-slate-200 rounded-t-3xl sm:rounded-2xl p-5 pb-7 space-y-4 max-h-[88dvh] overflow-y-auto"
+            className="w-full sm:max-w-lg bg-white shadow-2xl border-t sm:border border-slate-200 rounded-t-3xl sm:rounded-2xl max-h-[84dvh] flex flex-col overflow-hidden"
           >
-            <div className="flex items-center justify-between">
+            {/* Sticky Modal Header */}
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100 bg-white shrink-0">
               <div className="flex items-center gap-2">
                 <Clock className="w-5 h-5 text-emerald-600" />
-                <h2 className="font-bold text-base">
+                <h2 className="font-bold text-base text-slate-900">
                   {endHour > startHour
                     ? `Club ${endHour - startHour + 1} Hours (${formatHourShort(startHour)} – ${formatHourShort(endHour + 1)})`
                     : `Log Hour (${formatHour(startHour)})`}
@@ -1161,24 +1174,26 @@ export default function TodayTracker({ settings }) {
                   notesVoice.stop();
                   setModalOpen(false);
                 }}
-                className="p-1.5 rounded-lg bg-slate-100 text-slate-500 hover:text-slate-900"
+                className="p-1.5 rounded-xl bg-slate-100 text-slate-500 hover:text-slate-900"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
+            {/* Scrollable Modal Body */}
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
             {/* Modern Pill-Based Hour & Club Range Picker (No Night Hours) */}
             <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
                   1. Pick Start Time
                 </span>
-                <span className="text-xs font-semibold text-emerald-600">
+                <span className="text-xs font-bold text-emerald-600">
                   {formatHour(startHour)} → {formatHour(endHour + 1)} ({endHour - startHour + 1}h)
                 </span>
               </div>
 
-              <div className="flex gap-1.5 overflow-x-auto pb-1">
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 {activeHoursList.map((h) => {
                   const isSelected = h === startHour;
                   const isInRange = h >= startHour && h <= endHour;
@@ -1194,10 +1209,10 @@ export default function TodayTracker({ settings }) {
                       }}
                       className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${
                         isSelected
-                          ? 'bg-emerald-500 border-emerald-400 text-white shadow-sm'
+                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
                           : isInRange
-                            ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-700'
-                            : 'bg-white shadow-sm border-slate-200 text-slate-500 hover:text-slate-800'
+                            ? 'bg-emerald-100 border-emerald-300 text-emerald-800'
+                            : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       {formatHourShort(h)}
@@ -1206,11 +1221,11 @@ export default function TodayTracker({ settings }) {
                 })}
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <span className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold block">
                   2. Club Duration
                 </span>
-                <div className="flex gap-1.5 flex-wrap">
+                <div className="grid grid-cols-5 gap-1.5">
                   {[1, 2, 3, 4, 5].map((hrs) => {
                     const maxEnd = activeHoursList[activeHoursList.length - 1] ?? 22;
                     const targetEnd = Math.min(maxEnd, startHour + hrs - 1);
@@ -1220,13 +1235,13 @@ export default function TodayTracker({ settings }) {
                         type="button"
                         key={hrs}
                         onClick={() => setEndHour(targetEnd)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 ${
+                        className={`py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 text-center ${
                           active
-                            ? 'bg-emerald-600 text-white border-emerald-400'
-                            : 'bg-white shadow-sm border-slate-200 text-slate-700 hover:border-slate-300'
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
                         }`}
                       >
-                        {hrs}h{hrs > 1 ? ' Club' : ''}
+                        {hrs}h{hrs > 1 ? '+' : ''}
                       </button>
                     );
                   })}
@@ -1382,7 +1397,10 @@ export default function TodayTracker({ settings }) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1">
+            </div>
+
+            {/* Sticky Modal Footer */}
+            <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-t border-slate-100 bg-white shrink-0">
               {logByHour.has(startHour) ? (
                 <button
                   type="button"
@@ -1392,7 +1410,7 @@ export default function TodayTracker({ settings }) {
                       entry: logByHour.get(startHour),
                     })
                   }
-                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-red-500/15 text-red-600 hover:bg-red-500/25 text-xs font-semibold"
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 text-xs font-semibold"
                 >
                   <Trash2 className="w-4 h-4" />
                   Clear
@@ -1404,7 +1422,7 @@ export default function TodayTracker({ settings }) {
               <button
                 type="submit"
                 disabled={saving}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-white font-bold text-sm active:scale-95 transition disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm active:scale-95 transition disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {saving ? 'Saving...' : 'Save Block'}
