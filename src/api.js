@@ -45,6 +45,7 @@ async function request(url, options = {}) {
 
 export const api = {
   health: () => request('/api/health'),
+  appVersion: () => request('/api/app-version'),
   register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
   me: () => request('/api/auth/me'),

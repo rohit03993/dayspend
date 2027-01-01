@@ -3,7 +3,7 @@
   "appName": "365 Tracker",
   "webDir": "dist",
   "server": {
-    "androidScheme": "http",
-    "cleartext": true
+    "url": "https://365.paldigital.in",
+    "cleartext": false
   }
 }

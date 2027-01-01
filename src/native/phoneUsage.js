@@ -37,3 +37,12 @@ export async function startNativeVoice(lang = 'en-IN') {
   const res = await PhoneUsage.startVoiceRecognition({ lang });
   return res?.text || '';
 }
+
+export async function getNativeAppVersion() {
+  if (!isNativeAndroid()) return null;
+  try {
+    return await PhoneUsage.getAppVersion();
+  } catch {
+    return null;
+  }
+}

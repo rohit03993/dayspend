@@ -10,6 +10,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { api, getAuthToken, setAuthToken } from './api.js';
+import { getNativeAppVersion, isNativeAndroid } from './native/phoneUsage.js';
 import TodayTracker from './components/TodayTracker.jsx';
 import ReviewDashboard from './components/ReviewDashboard.jsx';
 import CrmPipeline from './components/CrmPipeline.jsx';
@@ -32,6 +33,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [settings, setSettings] = useState(null);
+  const [apkUpdate, setApkUpdate] = useState(null);
 
   async function loadUserAndSettings() {
     const token = getAuthToken();
@@ -54,6 +56,15 @@ export default function App() {
 
   useEffect(() => {
     loadUserAndSettings();
+    if (isNativeAndroid()) {
+      Promise.all([getNativeAppVersion(), api.appVersion()])
+        .then(([localVer, remoteVer]) => {
+          if (localVer && remoteVer && remoteVer.versionCode > localVer.versionCode) {
+            setApkUpdate(remoteVer);
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
 
   async function handleAuthenticated(loggedInUser) {
@@ -174,6 +185,26 @@ export default function App() {
 
       {/* Main Content */}
       <main className="max-w-3xl mx-auto px-3 sm:px-4 pt-4">
+        {apkUpdate && (
+          <div className="mb-4 bg-gradient-to-r from-indigo-50 to-emerald-50 border border-indigo-200 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-sm">
+            <div>
+              <p className="text-xs font-bold text-indigo-950">
+                🚀 New App Update Available (v{apkUpdate.versionName})
+              </p>
+              <p className="text-[11px] text-slate-600">
+                Tap Update to download the latest Android features.
+              </p>
+            </div>
+            <a
+              href={apkUpdate.apkUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+            >
+              Update
+            </a>
+          </div>
+        )}
         {tab === 'today' && <TodayTracker settings={settings} />}
         {tab === 'review' && <ReviewDashboard settings={settings} />}
         {tab === 'crm' && <CrmPipeline settings={settings} />}

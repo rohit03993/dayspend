@@ -22,10 +22,18 @@ const PORT = Number(process.env.PORT) || 3000;
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
 
-// --- HEALTH ---
+// --- HEALTH & APP VERSION ---
 app.get('/api/health', (_req, res) => {
   const userCount = db.prepare('SELECT COUNT(*) as c FROM users').get()?.c || 0;
   res.json({ ok: true, time: new Date().toISOString(), hasUsers: userCount > 0 });
+});
+
+app.get('/api/app-version', (_req, res) => {
+  res.json({
+    versionCode: 2,
+    versionName: '2.0.0',
+    apkUrl: 'https://365.paldigital.in/365-Tracker.apk',
+  });
 });
 
 // --- AUTH (10-digit Indian Mobile + Password) ---
@@ -131,7 +139,12 @@ function requireAdmin(req, res, next) {
 }
 
 app.use('/api', (req, res, next) => {
-  if (req.path === '/health' || req.path === '/auth/login' || req.path === '/auth/register') {
+  if (
+    req.path === '/health' ||
+    req.path === '/app-version' ||
+    req.path === '/auth/login' ||
+    req.path === '/auth/register'
+  ) {
     return next();
   }
   return requireAuth(req, res, next);
