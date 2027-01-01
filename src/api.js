@@ -1,13 +1,13 @@
-function getPin() {
-  return localStorage.getItem('tracker_app_pin') || '';
-}
-
-export function setPin(pin) {
-  if (pin) localStorage.setItem('tracker_app_pin', pin);
-  else localStorage.removeItem('tracker_app_pin');
-}
-
 const DEFAULT_APK_SERVER = 'https://365.paldigital.in';
+
+export function getAuthToken() {
+  return localStorage.getItem('tracker_auth_token') || '';
+}
+
+export function setAuthToken(token) {
+  if (token) localStorage.setItem('tracker_auth_token', token);
+  else localStorage.removeItem('tracker_auth_token');
+}
 
 export function getServerUrl() {
   const saved = (localStorage.getItem('tracker_server_url') || '').replace(/\/+$/, '');
@@ -29,8 +29,8 @@ async function request(url, options = {}) {
     'Content-Type': 'application/json',
     ...(options.headers || {}),
   };
-  const pin = getPin();
-  if (pin) headers['x-app-pin'] = pin;
+  const token = getAuthToken();
+  if (token) headers['Authorization'] = `Bearer ${token}`;
 
   const fullUrl = url.startsWith('http') ? url : `${getServerUrl()}${url}`;
   const res = await fetch(fullUrl, { ...options, headers });
@@ -45,7 +45,9 @@ async function request(url, options = {}) {
 
 export const api = {
   health: () => request('/api/health'),
-  verifyPin: (pin) => request('/api/auth/verify', { method: 'POST', body: JSON.stringify({ pin }) }),
+  register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
+  login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  me: () => request('/api/auth/me'),
   getSettings: () => request('/api/settings'),
   updateSettings: (data) => request('/api/settings', { method: 'PUT', body: JSON.stringify(data) }),
   getLogs: (date) => request(`/api/logs?date=${encodeURIComponent(date)}`),
@@ -66,4 +68,9 @@ export const api = {
   deleteSchool: (id) => request(`/api/crm/schools/${id}`, { method: 'DELETE' }),
   getReports: () => request('/api/ai/reports'),
   generateReport: (payload) => request('/api/ai/report', { method: 'POST', body: JSON.stringify(payload) }),
+  // Admin
+  getAdminUsers: () => request('/api/admin/users'),
+  getAdminUserActivity: (id) => request(`/api/admin/users/${id}/activity`),
+  updateAdminUser: (id, data) => request(`/api/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  deleteAdminUser: (id) => request(`/api/admin/users/${id}`, { method: 'DELETE' }),
 };

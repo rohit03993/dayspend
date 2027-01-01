@@ -7,40 +7,143 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import db, { getAllSettings, updateSettings, getLocalDateStr, getLocalHour } from './db.js';
 import { generateProductivityReport } from './gemini.js';
+import {
+  isValidIndianPhone,
+  hashPassword,
+  verifyPassword,
+  signToken,
+  verifyToken,
+} from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(cors());
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '2mb' }));
 
-// Optional PIN protection if APP_PIN is set in .env
-const APP_PIN = (process.env.APP_PIN || '').trim();
-if (APP_PIN) {
-  app.use('/api', (req, res, next) => {
-    if (req.path === '/health' || req.path === '/auth/verify') return next();
-    const pin = req.headers['x-app-pin'];
-    if (pin !== APP_PIN) {
-      return res.status(401).json({ error: 'Invalid or missing APP_PIN' });
-    }
-    next();
-  });
-}
-
-app.post('/api/auth/verify', (req, res) => {
-  if (!APP_PIN) return res.json({ required: false, valid: true });
-  const { pin } = req.body || {};
-  res.json({ required: true, valid: pin === APP_PIN });
+// --- HEALTH ---
+app.get('/api/health', (_req, res) => {
+  const userCount = db.prepare('SELECT COUNT(*) as c FROM users').get()?.c || 0;
+  res.json({ ok: true, time: new Date().toISOString(), hasUsers: userCount > 0 });
 });
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, time: new Date().toISOString(), pinRequired: Boolean(APP_PIN) });
+// --- AUTH (10-digit Indian Mobile + Password) ---
+app.post('/api/auth/register', (req, res) => {
+  const { name, phone, password } = req.body || {};
+  const cleanPhone = String(phone || '').trim().replace(/\D/g, '').slice(-10);
+
+  if (!name?.trim()) {
+    return res.status(400).json({ error: 'Full name is required' });
+  }
+  if (!isValidIndianPhone(cleanPhone)) {
+    return res.status(400).json({ error: 'Enter a valid 10-digit Indian mobile number (starts with 6-9)' });
+  }
+  if (!password || String(password).length < 4) {
+    return res.status(400).json({ error: 'Password must be at least 4 characters' });
+  }
+
+  const existing = db.prepare('SELECT id FROM users WHERE phone = ?').get(cleanPhone);
+  if (existing) {
+    return res.status(409).json({ error: 'This mobile number is already registered. Please login.' });
+  }
+
+  const totalUsers = db.prepare('SELECT COUNT(*) as c FROM users').get()?.c || 0;
+  const adminPhone = (process.env.ADMIN_PHONE || '').trim();
+  const role = totalUsers === 0 || (adminPhone && cleanPhone === adminPhone) ? 'admin' : 'user';
+  const pwHash = hashPassword(String(password));
+
+  const info = db
+    .prepare(
+      `INSERT INTO users (name, phone, password_hash, role, is_active)
+       VALUES (?, ?, ?, ?, 1)`
+    )
+    .run(name.trim(), cleanPhone, pwHash, role);
+
+  const userId = Number(info.lastInsertRowid);
+  updateSettings(userId, { user_name: name.trim() });
+
+  const user = { id: userId, name: name.trim(), phone: cleanPhone, role, is_active: 1 };
+  const token = signToken({ id: userId, phone: cleanPhone, role });
+  res.json({ ok: true, token, user });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { phone, password } = req.body || {};
+  const cleanPhone = String(phone || '').trim().replace(/\D/g, '').slice(-10);
+
+  if (!isValidIndianPhone(cleanPhone)) {
+    return res.status(400).json({ error: 'Enter a valid 10-digit Indian mobile number' });
+  }
+  if (!password) {
+    return res.status(400).json({ error: 'Password is required' });
+  }
+
+  const userRow = db
+    .prepare('SELECT id, name, phone, password_hash, role, is_active FROM users WHERE phone = ?')
+    .get(cleanPhone);
+
+  if (!userRow || !verifyPassword(String(password), userRow.password_hash)) {
+    return res.status(401).json({ error: 'Invalid mobile number or password' });
+  }
+  if (!userRow.is_active) {
+    return res.status(403).json({ error: 'Your account has been suspended by Admin.' });
+  }
+
+  const user = {
+    id: userRow.id,
+    name: userRow.name,
+    phone: userRow.phone,
+    role: userRow.role,
+    is_active: userRow.is_active,
+  };
+  const token = signToken({ id: user.id, phone: user.phone, role: user.role });
+  res.json({ ok: true, token, user });
+});
+
+// --- AUTH MIDDLEWARE ---
+function requireAuth(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const token = bearer || (typeof req.query.token === 'string' ? req.query.token : '');
+  const decoded = verifyToken(token);
+  if (!decoded?.id) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  const userRow = db
+    .prepare('SELECT id, name, phone, role, is_active FROM users WHERE id = ?')
+    .get(decoded.id);
+  if (!userRow) {
+    return res.status(401).json({ error: 'User not found' });
+  }
+  if (!userRow.is_active) {
+    return res.status(403).json({ error: 'Your account has been suspended by Admin.' });
+  }
+  req.user = userRow;
+  next();
+}
+
+function requireAdmin(req, res, next) {
+  if (req.user?.role !== 'admin') {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  next();
+}
+
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health' || req.path === '/auth/login' || req.path === '/auth/register') {
+    return next();
+  }
+  return requireAuth(req, res, next);
+});
+
+app.get('/api/auth/me', (req, res) => {
+  res.json({ user: req.user });
 });
 
 // --- SETTINGS ---
-app.get('/api/settings', (_req, res) => {
-  const s = getAllSettings();
+app.get('/api/settings', (req, res) => {
+  const s = getAllSettings(req.user.id);
   const envKey = (process.env.GEMINI_API_KEY || '').trim();
   const activeKey = (s.gemini_api_key || envKey).trim();
   res.json({
@@ -52,11 +155,13 @@ app.get('/api/settings', (_req, res) => {
 
 app.put('/api/settings', (req, res) => {
   const body = { ...req.body };
-  // Do not overwrite actual key with masked placeholder
   if (typeof body.gemini_api_key === 'string' && body.gemini_api_key.startsWith('••••')) {
     delete body.gemini_api_key;
   }
-  const updated = updateSettings(body);
+  const updated = updateSettings(req.user.id, body);
+  if (body.user_name?.trim()) {
+    db.prepare('UPDATE users SET name = ? WHERE id = ?').run(body.user_name.trim(), req.user.id);
+  }
   const envKey = (process.env.GEMINI_API_KEY || '').trim();
   const activeKey = (updated.gemini_api_key || envKey).trim();
   res.json({
@@ -70,8 +175,8 @@ app.put('/api/settings', (req, res) => {
 app.get('/api/logs', (req, res) => {
   const date = req.query.date || getLocalDateStr();
   const rows = db
-    .prepare('SELECT * FROM hour_logs WHERE date = ? ORDER BY hour ASC')
-    .all(date);
+    .prepare('SELECT * FROM hour_logs WHERE user_id = ? AND date = ? ORDER BY hour ASC')
+    .all(req.user.id, date);
   res.json({ date, logs: rows });
 });
 
@@ -109,9 +214,9 @@ app.post('/api/logs', (req, res) => {
   const blockId = span > 1 ? crypto.randomUUID() : null;
 
   const upsert = db.prepare(`
-    INSERT INTO hour_logs (date, hour, block_id, title, category, focus_score, notes, schools_contacted, schools_closed, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(date, hour) DO UPDATE SET
+    INSERT INTO hour_logs (user_id, date, hour, block_id, title, category, focus_score, notes, schools_contacted, schools_closed, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(user_id, date, hour) DO UPDATE SET
       block_id = excluded.block_id,
       title = excluded.title,
       category = excluded.category,
@@ -125,9 +230,9 @@ app.post('/api/logs', (req, res) => {
   db.exec('BEGIN');
   try {
     for (let h = sHour; h <= eHour; h++) {
-      // Store outreach counts on the first hour of a clubbed block so totals aren't multiplied by span
       const isFirst = h === sHour;
       upsert.run(
+        req.user.id,
         date,
         h,
         blockId,
@@ -146,8 +251,8 @@ app.post('/api/logs', (req, res) => {
   }
 
   const updatedRows = db
-    .prepare('SELECT * FROM hour_logs WHERE date = ? ORDER BY hour ASC')
-    .all(date);
+    .prepare('SELECT * FROM hour_logs WHERE user_id = ? AND date = ? ORDER BY hour ASC')
+    .all(req.user.id, date);
   res.json({ ok: true, blockId, span, logs: updatedRows });
 });
 
@@ -156,12 +261,22 @@ app.delete('/api/logs/:date/:hour', (req, res) => {
   const { blockId } = req.query;
 
   if (blockId) {
-    db.prepare('DELETE FROM hour_logs WHERE date = ? AND block_id = ?').run(date, blockId);
+    db.prepare('DELETE FROM hour_logs WHERE user_id = ? AND date = ? AND block_id = ?').run(
+      req.user.id,
+      date,
+      blockId
+    );
   } else {
-    db.prepare('DELETE FROM hour_logs WHERE date = ? AND hour = ?').run(date, Number(hour));
+    db.prepare('DELETE FROM hour_logs WHERE user_id = ? AND date = ? AND hour = ?').run(
+      req.user.id,
+      date,
+      Number(hour)
+    );
   }
 
-  const rows = db.prepare('SELECT * FROM hour_logs WHERE date = ? ORDER BY hour ASC').all(date);
+  const rows = db
+    .prepare('SELECT * FROM hour_logs WHERE user_id = ? AND date = ? ORDER BY hour ASC')
+    .all(req.user.id, date);
   res.json({ ok: true, logs: rows });
 });
 
@@ -169,8 +284,8 @@ app.delete('/api/logs/:date/:hour', (req, res) => {
 app.get('/api/phone-usage', (req, res) => {
   const date = req.query.date || getLocalDateStr();
   const rows = db
-    .prepare('SELECT * FROM phone_usage WHERE date = ? ORDER BY hour ASC, minutes DESC')
-    .all(date);
+    .prepare('SELECT * FROM phone_usage WHERE user_id = ? AND date = ? ORDER BY hour ASC, minutes DESC')
+    .all(req.user.id, date);
   res.json({ date, usage: rows });
 });
 
@@ -183,9 +298,9 @@ app.post('/api/phone-usage', (req, res) => {
   const items = Array.isArray(body.items) ? body.items : [body];
 
   const upsert = db.prepare(`
-    INSERT INTO phone_usage (date, hour, app_name, minutes, category, updated_at)
-    VALUES (?, ?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(date, hour, app_name) DO UPDATE SET
+    INSERT INTO phone_usage (user_id, date, hour, app_name, minutes, category, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(user_id, date, hour, app_name) DO UPDATE SET
       minutes = excluded.minutes,
       category = excluded.category,
       updated_at = datetime('now')
@@ -200,7 +315,7 @@ app.post('/api/phone-usage', (req, res) => {
       const h = item.hour !== undefined ? Number(item.hour) : defaultHour;
       const mins = Math.max(0, Number(item.minutes) || 0);
       const cat = item.category || 'Other';
-      upsert.run(d, h, item.app_name.trim(), mins, cat);
+      upsert.run(req.user.id, d, h, item.app_name.trim(), mins, cat);
       savedCount++;
     }
     db.exec('COMMIT');
@@ -215,13 +330,16 @@ app.post('/api/phone-usage', (req, res) => {
 
   const targetDate = items[0]?.date || defaultDate;
   const rows = db
-    .prepare('SELECT * FROM phone_usage WHERE date = ? ORDER BY hour ASC, minutes DESC')
-    .all(targetDate);
+    .prepare('SELECT * FROM phone_usage WHERE user_id = ? AND date = ? ORDER BY hour ASC, minutes DESC')
+    .all(req.user.id, targetDate);
   res.json({ ok: true, savedCount, usage: rows });
 });
 
 app.delete('/api/phone-usage/:id', (req, res) => {
-  db.prepare('DELETE FROM phone_usage WHERE id = ?').run(Number(req.params.id));
+  db.prepare('DELETE FROM phone_usage WHERE id = ? AND user_id = ?').run(
+    Number(req.params.id),
+    req.user.id
+  );
   res.json({ ok: true });
 });
 
@@ -233,7 +351,7 @@ function addDays(dateStr, delta) {
 }
 
 app.get('/api/analytics', (req, res) => {
-  const settings = getAllSettings();
+  const settings = getAllSettings(req.user.id);
   const targetHours = Number(settings.daily_target_hours) || 13;
   const range = req.query.range || '7d';
   const endDate = req.query.endDate || getLocalDateStr();
@@ -250,23 +368,22 @@ app.get('/api/analytics', (req, res) => {
               SUM(schools_contacted) as schools_contacted,
               SUM(schools_closed) as schools_closed
        FROM hour_logs
-       WHERE date >= ? AND date <= ?
+       WHERE user_id = ? AND date >= ? AND date <= ?
        GROUP BY date
        ORDER BY date ASC`
     )
-    .all(startDate, endDate);
+    .all(req.user.id, startDate, endDate);
 
   const categoryRows = db
     .prepare(
       `SELECT category, COUNT(*) as hours, ROUND(AVG(focus_score), 2) as avg_focus
        FROM hour_logs
-       WHERE date >= ? AND date <= ?
+       WHERE user_id = ? AND date >= ? AND date <= ?
        GROUP BY category
        ORDER BY hours DESC`
     )
-    .all(startDate, endDate);
+    .all(req.user.id, startDate, endDate);
 
-  // Fill every calendar day in range
   const byDate = new Map(dailyRows.map((r) => [r.date, r]));
   const dailySeries = [];
   let totalHours = 0;
@@ -303,14 +420,12 @@ app.get('/api/analytics', (req, res) => {
     totalSchoolsClosed += closed;
   }
 
-  // Overall all-time streak & 365-day progress
   const allDaily = db
-    .prepare('SELECT date, COUNT(*) as hours FROM hour_logs GROUP BY date ORDER BY date DESC')
-    .all();
+    .prepare('SELECT date, COUNT(*) as hours FROM hour_logs WHERE user_id = ? GROUP BY date ORDER BY date DESC')
+    .all(req.user.id);
   const allDailyMap = new Map(allDaily.map((r) => [r.date, r.hours]));
   let currentStreak = 0;
   let cursor = getLocalDateStr();
-  // Allow streak to continue if today has 0 hours yet but yesterday was logged
   if (!allDailyMap.get(cursor)) {
     cursor = addDays(cursor, -1);
   }
@@ -348,8 +463,10 @@ app.get('/api/analytics', (req, res) => {
 });
 
 // --- 200-SCHOOL CRM PIPELINE ---
-app.get('/api/crm/schools', (_req, res) => {
-  const schools = db.prepare('SELECT * FROM crm_schools ORDER BY updated_at DESC, id DESC').all();
+app.get('/api/crm/schools', (req, res) => {
+  const schools = db
+    .prepare('SELECT * FROM crm_schools WHERE user_id = ? ORDER BY updated_at DESC, id DESC')
+    .all(req.user.id);
   res.json({ schools });
 });
 
@@ -358,10 +475,10 @@ app.post('/api/crm/schools', (req, res) => {
   if (!name?.trim()) return res.status(400).json({ error: 'School name is required' });
   const info = db
     .prepare(
-      `INSERT INTO crm_schools (name, city, contact_person, phone, stage, notes)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO crm_schools (user_id, name, city, contact_person, phone, stage, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(name.trim(), city.trim(), contact_person.trim(), phone.trim(), stage, notes.trim());
+    .run(req.user.id, name.trim(), city.trim(), contact_person.trim(), phone.trim(), stage, notes.trim());
   const created = db.prepare('SELECT * FROM crm_schools WHERE id = ?').get(info.lastInsertRowid);
   res.json({ school: created });
 });
@@ -371,8 +488,8 @@ app.post('/api/crm/schools/bulk', (req, res) => {
   if (list.length === 0) return res.status(400).json({ error: 'No schools provided' });
 
   const insert = db.prepare(
-    `INSERT INTO crm_schools (name, city, contact_person, phone, stage, notes)
-     VALUES (?, ?, ?, ?, ?, ?)`
+    `INSERT INTO crm_schools (user_id, name, city, contact_person, phone, stage, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
   );
 
   let inserted = 0;
@@ -381,6 +498,7 @@ app.post('/api/crm/schools/bulk', (req, res) => {
     for (const s of list) {
       if (!s?.name?.trim()) continue;
       insert.run(
+        req.user.id,
         s.name.trim(),
         (s.city || '').trim(),
         (s.contact_person || '').trim(),
@@ -396,13 +514,17 @@ app.post('/api/crm/schools/bulk', (req, res) => {
     throw err;
   }
 
-  const schools = db.prepare('SELECT * FROM crm_schools ORDER BY updated_at DESC, id DESC').all();
+  const schools = db
+    .prepare('SELECT * FROM crm_schools WHERE user_id = ? ORDER BY updated_at DESC, id DESC')
+    .all(req.user.id);
   res.json({ ok: true, inserted, schools });
 });
 
 app.put('/api/crm/schools/:id', (req, res) => {
   const id = Number(req.params.id);
-  const existing = db.prepare('SELECT * FROM crm_schools WHERE id = ?').get(id);
+  const existing = db
+    .prepare('SELECT * FROM crm_schools WHERE id = ? AND user_id = ?')
+    .get(id, req.user.id);
   if (!existing) return res.status(404).json({ error: 'School not found' });
 
   const {
@@ -417,23 +539,26 @@ app.put('/api/crm/schools/:id', (req, res) => {
   db.prepare(
     `UPDATE crm_schools
      SET name = ?, city = ?, contact_person = ?, phone = ?, stage = ?, notes = ?, updated_at = datetime('now')
-     WHERE id = ?`
-  ).run(name.trim(), city.trim(), contact_person.trim(), phone.trim(), stage, notes.trim(), id);
+     WHERE id = ? AND user_id = ?`
+  ).run(name.trim(), city.trim(), contact_person.trim(), phone.trim(), stage, notes.trim(), id, req.user.id);
 
   const updated = db.prepare('SELECT * FROM crm_schools WHERE id = ?').get(id);
   res.json({ school: updated });
 });
 
 app.delete('/api/crm/schools/:id', (req, res) => {
-  db.prepare('DELETE FROM crm_schools WHERE id = ?').run(Number(req.params.id));
+  db.prepare('DELETE FROM crm_schools WHERE id = ? AND user_id = ?').run(
+    Number(req.params.id),
+    req.user.id
+  );
   res.json({ ok: true });
 });
 
 // --- GEMINI AI REPORTS ---
-app.get('/api/ai/reports', (_req, res) => {
+app.get('/api/ai/reports', (req, res) => {
   const reports = db
-    .prepare('SELECT * FROM ai_reports ORDER BY id DESC LIMIT 20')
-    .all();
+    .prepare('SELECT * FROM ai_reports WHERE user_id = ? ORDER BY id DESC LIMIT 20')
+    .all(req.user.id);
   res.json({ reports });
 });
 
@@ -446,6 +571,7 @@ app.post('/api/ai/report', async (req, res) => {
     const start = startDate || addDays(end, -(span - 1));
 
     const report = await generateProductivityReport({
+      userId: req.user.id,
       periodType,
       startDate: start,
       endDate: end,
@@ -456,17 +582,125 @@ app.post('/api/ai/report', async (req, res) => {
   }
 });
 
+// --- ADMIN PANEL ENDPOINTS ---
+app.get('/api/admin/users', requireAdmin, (_req, res) => {
+  const today = getLocalDateStr();
+  const users = db
+    .prepare('SELECT id, name, phone, role, is_active, created_at FROM users ORDER BY id ASC')
+    .all();
+
+  const enriched = users.map((u) => {
+    const totalHours =
+      db.prepare('SELECT COUNT(*) as c FROM hour_logs WHERE user_id = ?').get(u.id)?.c || 0;
+    const todayHours =
+      db.prepare('SELECT COUNT(*) as c FROM hour_logs WHERE user_id = ? AND date = ?').get(u.id, today)?.c || 0;
+    const schoolsClosed =
+      db.prepare("SELECT COUNT(*) as c FROM crm_schools WHERE user_id = ? AND stage = 'Closed Won'").get(u.id)?.c || 0;
+    const phoneMinsToday =
+      db.prepare('SELECT COALESCE(SUM(minutes), 0) as m FROM phone_usage WHERE user_id = ? AND date = ?').get(u.id, today)?.m || 0;
+    return { ...u, totalHours, todayHours, schoolsClosed, phoneMinsToday };
+  });
+
+  res.json({ users: enriched });
+});
+
+app.get('/api/admin/users/:id/activity', requireAdmin, (req, res) => {
+  const targetId = Number(req.params.id);
+  const user = db
+    .prepare('SELECT id, name, phone, role, is_active, created_at FROM users WHERE id = ?')
+    .get(targetId);
+  if (!user) return res.status(404).json({ error: 'User not found' });
+
+  const today = getLocalDateStr();
+  const recentLogs = db
+    .prepare('SELECT * FROM hour_logs WHERE user_id = ? ORDER BY date DESC, hour DESC LIMIT 40')
+    .all(targetId);
+  const phoneUsage = db
+    .prepare('SELECT * FROM phone_usage WHERE user_id = ? AND date = ? ORDER BY minutes DESC')
+    .all(targetId, today);
+  const schools = db
+    .prepare('SELECT * FROM crm_schools WHERE user_id = ? ORDER BY updated_at DESC LIMIT 30')
+    .all(targetId);
+
+  res.json({ user, recentLogs, phoneUsage, schools });
+});
+
+app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
+  const targetId = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(targetId);
+  if (!existing) return res.status(404).json({ error: 'User not found' });
+
+  const { is_active, role, new_password } = req.body || {};
+
+  if (is_active !== undefined) {
+    if (targetId === req.user.id && Number(is_active) === 0) {
+      return res.status(400).json({ error: 'You cannot suspend your own admin account' });
+    }
+    db.prepare('UPDATE users SET is_active = ? WHERE id = ?').run(Number(is_active) ? 1 : 0, targetId);
+  }
+  if (role === 'admin' || role === 'user') {
+    if (targetId === req.user.id && role !== 'admin') {
+      return res.status(400).json({ error: 'You cannot remove your own admin role' });
+    }
+    db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, targetId);
+  }
+  if (new_password && String(new_password).length >= 4) {
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(
+      hashPassword(String(new_password)),
+      targetId
+    );
+  }
+
+  const updated = db
+    .prepare('SELECT id, name, phone, role, is_active, created_at FROM users WHERE id = ?')
+    .get(targetId);
+  res.json({ ok: true, user: updated });
+});
+
+app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
+  const targetId = Number(req.params.id);
+  if (targetId === req.user.id) {
+    return res.status(400).json({ error: 'You cannot delete your own account' });
+  }
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM hour_logs WHERE user_id = ?').run(targetId);
+    db.prepare('DELETE FROM crm_schools WHERE user_id = ?').run(targetId);
+    db.prepare('DELETE FROM phone_usage WHERE user_id = ?').run(targetId);
+    db.prepare('DELETE FROM ai_reports WHERE user_id = ?').run(targetId);
+    db.prepare('DELETE FROM user_settings WHERE user_id = ?').run(targetId);
+    db.prepare('DELETE FROM users WHERE id = ?').run(targetId);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  res.json({ ok: true });
+});
+
 // --- FULL BACKUP EXPORT ---
-app.get('/api/export', (_req, res) => {
+app.get('/api/export', (req, res) => {
   const payload = {
     exportedAt: new Date().toISOString(),
-    settings: getAllSettings(),
-    hour_logs: db.prepare('SELECT * FROM hour_logs ORDER BY date ASC, hour ASC').all(),
-    crm_schools: db.prepare('SELECT * FROM crm_schools ORDER BY id ASC').all(),
-    phone_usage: db.prepare('SELECT * FROM phone_usage ORDER BY date ASC, hour ASC').all(),
-    ai_reports: db.prepare('SELECT * FROM ai_reports ORDER BY id DESC LIMIT 50').all(),
+    user: req.user,
+    settings: getAllSettings(req.user.id),
+    hour_logs: db
+      .prepare('SELECT * FROM hour_logs WHERE user_id = ? ORDER BY date ASC, hour ASC')
+      .all(req.user.id),
+    crm_schools: db
+      .prepare('SELECT * FROM crm_schools WHERE user_id = ? ORDER BY id ASC')
+      .all(req.user.id),
+    phone_usage: db
+      .prepare('SELECT * FROM phone_usage WHERE user_id = ? ORDER BY date ASC, hour ASC')
+      .all(req.user.id),
+    ai_reports: db
+      .prepare('SELECT * FROM ai_reports WHERE user_id = ? ORDER BY id DESC LIMIT 50')
+      .all(req.user.id),
   };
-  res.setHeader('Content-Disposition', `attachment; filename="rohit-365-backup-${getLocalDateStr()}.json"`);
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="tracker-backup-${req.user.phone}-${getLocalDateStr()}.json"`
+  );
   res.json(payload);
 });
 

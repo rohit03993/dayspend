@@ -1,7 +1,7 @@
 import db, { getAllSettings } from './db.js';
 
-export async function generateProductivityReport({ periodType, startDate, endDate }) {
-  const settings = getAllSettings();
+export async function generateProductivityReport({ userId = 1, periodType, startDate, endDate }) {
+  const settings = getAllSettings(userId);
   const apiKey = (settings.gemini_api_key || process.env.GEMINI_API_KEY || '').trim();
   const model = settings.gemini_model || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
@@ -10,27 +10,27 @@ export async function generateProductivityReport({ periodType, startDate, endDat
     .prepare(
       `SELECT date, hour, block_id, title, category, focus_score, notes, schools_contacted, schools_closed
        FROM hour_logs
-       WHERE date >= ? AND date <= ?
+       WHERE user_id = ? AND date >= ? AND date <= ?
        ORDER BY date ASC, hour ASC`
     )
-    .all(startDate, endDate);
+    .all(userId, startDate, endDate);
 
   const crmStats = db
     .prepare(
-      `SELECT stage, COUNT(*) as count FROM crm_schools GROUP BY stage`
+      `SELECT stage, COUNT(*) as count FROM crm_schools WHERE user_id = ? GROUP BY stage`
     )
-    .all();
+    .all(userId);
 
   const phoneUsageRows = db
     .prepare(
       `SELECT app_name, SUM(minutes) as total_minutes
        FROM phone_usage
-       WHERE date >= ? AND date <= ?
+       WHERE user_id = ? AND date >= ? AND date <= ?
        GROUP BY app_name
        ORDER BY total_minutes DESC
        LIMIT 12`
     )
-    .all(startDate, endDate);
+    .all(userId, startDate, endDate);
 
   const totalClosed = crmStats.find((s) => s.stage === 'Closed Won')?.count || 0;
   const totalPipeline = crmStats.reduce((acc, s) => acc + s.count, 0);
@@ -80,10 +80,10 @@ export async function generateProductivityReport({ periodType, startDate, endDat
     const fallback = buildLocalCoachingReport(statsSummary, logs);
     const saved = db
       .prepare(
-        `INSERT INTO ai_reports (period_type, start_date, end_date, summary, model_used)
-         VALUES (?, ?, ?, ?, ?)`
+        `INSERT INTO ai_reports (user_id, period_type, start_date, end_date, summary, model_used)
+         VALUES (?, ?, ?, ?, ?, ?)`
       )
-      .run(periodType, startDate, endDate, fallback, 'local-analytics-engine');
+      .run(userId, periodType, startDate, endDate, fallback, 'local-analytics-engine');
     return {
       id: saved.lastInsertRowid,
       period_type: periodType,
@@ -150,10 +150,10 @@ Write a crisp, high-impact, actionable report in Markdown with these exact secti
 
   const saved = db
     .prepare(
-      `INSERT INTO ai_reports (period_type, start_date, end_date, summary, model_used)
-       VALUES (?, ?, ?, ?, ?)`
+      `INSERT INTO ai_reports (user_id, period_type, start_date, end_date, summary, model_used)
+       VALUES (?, ?, ?, ?, ?, ?)`
     )
-    .run(periodType, startDate, endDate, aiText, model);
+    .run(userId, periodType, startDate, endDate, aiText, model);
 
   return {
     id: saved.lastInsertRowid,

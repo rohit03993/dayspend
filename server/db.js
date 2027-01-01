@@ -12,37 +12,141 @@ if (!fs.existsSync(dataDir)) {
 const dbPath = path.join(dataDir, 'tracker.db');
 const db = new DatabaseSync(dbPath);
 
-// Enable WAL mode for fast concurrent reads/writes
 db.exec('PRAGMA journal_mode = WAL;');
 db.exec('PRAGMA foreign_keys = ON;');
 
+function hasColumn(table, column) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  return cols.some((c) => c.name === column);
+}
+
 db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('admin', 'user')),
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
 
-  CREATE TABLE IF NOT EXISTS hour_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    date TEXT NOT NULL,
-    hour INTEGER NOT NULL CHECK(hour >= 0 AND hour <= 23),
-    block_id TEXT,
-    title TEXT NOT NULL,
-    category TEXT NOT NULL DEFAULT 'CRM Sales',
-    focus_score INTEGER NOT NULL DEFAULT 4 CHECK(focus_score >= 1 AND focus_score <= 5),
-    notes TEXT DEFAULT '',
-    schools_contacted INTEGER NOT NULL DEFAULT 0,
-    schools_closed INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE(date, hour)
+  CREATE TABLE IF NOT EXISTS user_settings (
+    user_id INTEGER NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY (user_id, key)
   );
+`);
 
-  CREATE INDEX IF NOT EXISTS idx_hour_logs_date ON hour_logs(date);
+// Create or migrate hour_logs with user_id + UNIQUE(user_id, date, hour)
+const hourLogsExists = db
+  .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='hour_logs'")
+  .get();
+
+if (!hourLogsExists) {
+  db.exec(`
+    CREATE TABLE hour_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL DEFAULT 1,
+      date TEXT NOT NULL,
+      hour INTEGER NOT NULL CHECK(hour >= 0 AND hour <= 23),
+      block_id TEXT,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'CRM Sales',
+      focus_score INTEGER NOT NULL DEFAULT 4 CHECK(focus_score >= 1 AND focus_score <= 5),
+      notes TEXT DEFAULT '',
+      schools_contacted INTEGER NOT NULL DEFAULT 0,
+      schools_closed INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, date, hour)
+    );
+  `);
+} else if (!hasColumn('hour_logs', 'user_id')) {
+  db.exec(`
+    BEGIN;
+    CREATE TABLE hour_logs_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL DEFAULT 1,
+      date TEXT NOT NULL,
+      hour INTEGER NOT NULL CHECK(hour >= 0 AND hour <= 23),
+      block_id TEXT,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'CRM Sales',
+      focus_score INTEGER NOT NULL DEFAULT 4 CHECK(focus_score >= 1 AND focus_score <= 5),
+      notes TEXT DEFAULT '',
+      schools_contacted INTEGER NOT NULL DEFAULT 0,
+      schools_closed INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, date, hour)
+    );
+    INSERT INTO hour_logs_new (id, user_id, date, hour, block_id, title, category, focus_score, notes, schools_contacted, schools_closed, created_at, updated_at)
+    SELECT id, 1, date, hour, block_id, title, category, focus_score, notes, schools_contacted, schools_closed, created_at, updated_at FROM hour_logs;
+    DROP TABLE hour_logs;
+    ALTER TABLE hour_logs_new RENAME TO hour_logs;
+    COMMIT;
+  `);
+}
+
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_hour_logs_user_date ON hour_logs(user_id, date);
   CREATE INDEX IF NOT EXISTS idx_hour_logs_block ON hour_logs(block_id);
+`);
 
+// Create or migrate phone_usage with user_id + UNIQUE(user_id, date, hour, app_name)
+const phoneUsageExists = db
+  .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='phone_usage'")
+  .get();
+
+if (!phoneUsageExists) {
+  db.exec(`
+    CREATE TABLE phone_usage (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL DEFAULT 1,
+      date TEXT NOT NULL,
+      hour INTEGER NOT NULL CHECK(hour >= 0 AND hour <= 23),
+      app_name TEXT NOT NULL,
+      minutes INTEGER NOT NULL DEFAULT 0 CHECK(minutes >= 0),
+      category TEXT DEFAULT 'Other',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, date, hour, app_name)
+    );
+  `);
+} else if (!hasColumn('phone_usage', 'user_id')) {
+  db.exec(`
+    BEGIN;
+    CREATE TABLE phone_usage_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL DEFAULT 1,
+      date TEXT NOT NULL,
+      hour INTEGER NOT NULL CHECK(hour >= 0 AND hour <= 23),
+      app_name TEXT NOT NULL,
+      minutes INTEGER NOT NULL DEFAULT 0 CHECK(minutes >= 0),
+      category TEXT DEFAULT 'Other',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, date, hour, app_name)
+    );
+    INSERT INTO phone_usage_new (id, user_id, date, hour, app_name, minutes, category, updated_at)
+    SELECT id, 1, date, hour, app_name, minutes, category, updated_at FROM phone_usage;
+    DROP TABLE phone_usage;
+    ALTER TABLE phone_usage_new RENAME TO phone_usage;
+    COMMIT;
+  `);
+}
+
+db.exec(`CREATE INDEX IF NOT EXISTS idx_phone_usage_user_date ON phone_usage(user_id, date);`);
+
+db.exec(`
   CREATE TABLE IF NOT EXISTS crm_schools (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL DEFAULT 1,
     name TEXT NOT NULL,
     city TEXT DEFAULT '',
     contact_person TEXT DEFAULT '',
@@ -55,6 +159,7 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS ai_reports (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL DEFAULT 1,
     period_type TEXT NOT NULL,
     start_date TEXT NOT NULL,
     end_date TEXT NOT NULL,
@@ -62,20 +167,14 @@ db.exec(`
     model_used TEXT DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
-
-  CREATE TABLE IF NOT EXISTS phone_usage (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    date TEXT NOT NULL,
-    hour INTEGER NOT NULL CHECK(hour >= 0 AND hour <= 23),
-    app_name TEXT NOT NULL,
-    minutes INTEGER NOT NULL DEFAULT 0 CHECK(minutes >= 0),
-    category TEXT DEFAULT 'Other',
-    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE(date, hour, app_name)
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_phone_usage_date ON phone_usage(date);
 `);
+
+if (!hasColumn('crm_schools', 'user_id')) {
+  db.exec('ALTER TABLE crm_schools ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1;');
+}
+if (!hasColumn('ai_reports', 'user_id')) {
+  db.exec('ALTER TABLE ai_reports ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1;');
+}
 
 export function getLocalDateStr(date = new Date()) {
   const tz = process.env.APP_TIMEZONE || 'Asia/Kolkata';
@@ -118,15 +217,10 @@ const defaultSettings = {
   dinner_window: '20:30-21:00',
 };
 
-const insertSetting = db.prepare(
-  'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)'
-);
-for (const [k, v] of Object.entries(defaultSettings)) {
-  insertSetting.run(k, v);
-}
-
-export function getAllSettings() {
-  const rows = db.prepare('SELECT key, value FROM settings').all();
+export function getAllSettings(userId = 1) {
+  const rows = db
+    .prepare('SELECT key, value FROM user_settings WHERE user_id = ?')
+    .all(userId);
   const result = { ...defaultSettings };
   for (const row of rows) {
     result[row.key] = row.value;
@@ -134,16 +228,16 @@ export function getAllSettings() {
   return result;
 }
 
-export function updateSettings(updates) {
+export function updateSettings(userId = 1, updates = {}) {
   const upsert = db.prepare(
-    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+    'INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value'
   );
   for (const [k, v] of Object.entries(updates)) {
     if (v !== undefined && v !== null) {
-      upsert.run(k, String(v));
+      upsert.run(userId, k, String(v));
     }
   }
-  return getAllSettings();
+  return getAllSettings(userId);
 }
 
 export default db;
