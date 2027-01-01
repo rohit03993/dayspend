@@ -49,8 +49,8 @@ export default function AuthScreen({ onAuthenticated }) {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-gradient-to-br from-emerald-50 via-white to-sky-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white border border-slate-200 shadow-xl rounded-3xl p-6 sm:p-8 space-y-6">
+    <div className="min-h-[100dvh] bg-gradient-to-br from-emerald-50 via-white to-sky-50 flex flex-col p-4 py-6 overflow-y-auto">
+      <div className="w-full max-w-md m-auto bg-white border border-slate-200 shadow-xl rounded-3xl p-6 sm:p-8 space-y-5">
         <div className="flex flex-col items-center text-center space-y-2">
           <img
             src="/logo.png"
