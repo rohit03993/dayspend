@@ -103,38 +103,44 @@ export default function App() {
   return (
     <div className={`min-h-[100dvh] ${bgClass} pb-28`}>
       {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
+        <div className="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
             <img
               src="/logo.png"
               alt="Logo"
-              className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-500 shadow-sm"
+              className="w-9 h-9 rounded-full object-cover ring-2 ring-emerald-500 shadow-sm shrink-0"
             />
-            <div>
-              <h1 className="font-bold text-sm leading-tight text-slate-900">
-                {user.name} • 365×{settings?.daily_target_hours || 13}h
-              </h1>
-              <p className="text-[11px] text-emerald-600 font-semibold">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h1 className="font-bold text-sm leading-tight text-slate-900 whitespace-nowrap">
+                  {user.name}
+                </h1>
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 font-bold whitespace-nowrap">
+                  365×{settings?.daily_target_hours || 13}h
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 font-medium whitespace-nowrap">
                 +91 {user.phone} {user.role === 'admin' ? '• Admin' : ''}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             {!(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()) && (
               <a
                 href="/365-Tracker.apk"
                 download="365-Tracker.apk"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-semibold transition"
+                title="Download Android APK"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-semibold whitespace-nowrap transition"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span className="hidden xs:inline">Get APK</span>
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden md:inline">Get APK</span>
               </a>
             )}
 
             {/* Desktop Tab Switcher */}
-            <nav className="hidden sm:flex items-center gap-1">
+            <nav className="hidden sm:flex items-center gap-1 bg-slate-100/80 p-1 rounded-2xl">
               {tabs.map((t) => {
                 const Icon = t.icon;
                 const active = tab === t.id;
@@ -142,14 +148,14 @@ export default function App() {
                   <button
                     key={t.id}
                     onClick={() => setTab(t.id)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
                       active
                         ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    {t.label}
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t.label}</span>
                   </button>
                 );
               })}
@@ -158,7 +164,7 @@ export default function App() {
             <button
               onClick={handleLogout}
               title="Sign Out"
-              className="p-2 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 transition"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 transition shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
