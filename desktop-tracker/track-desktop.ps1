@@ -3,9 +3,7 @@ param(
 )
 
 $ErrorActionPreference = "SilentlyContinue"
-$tokenFile = Join-Path $PSScriptRoot ".token"
 
-# Add Win32 helper for foreground window & idle time detection
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -35,8 +33,35 @@ public class DesktopWin32 {
 }
 "@
 
-Write-Host "Tracking active Windows desktop apps every 10s (syncs to $ServerUrl every 60s)..." -ForegroundColor Green
-Write-Host "Keep this window minimized. Press Ctrl+C to stop." -ForegroundColor DarkGray
+function Resolve-SmartAppName($proc) {
+  $p = $proc.ProcessName
+  $t = $proc.MainWindowTitle
+  if (-not $p) { return $null }
+
+  if ($p -match "Cursor") { return "PC: Cursor AI" }
+  if ($p -match "Antigravity") { return "PC: Antigravity" }
+  if ($p -eq "Code") { return "PC: VS Code" }
+  if ($p -match "WhatsApp") { return "PC: WhatsApp" }
+  if ($p -match "WINWORD") { return "PC: Word" }
+  if ($p -match "EXCEL") { return "PC: Excel" }
+
+  if ($p -match "chrome|msedge|brave|firefox") {
+    if ($t -match "Grok") { return "PC: Grok AI" }
+    if ($t -match "ChatGPT") { return "PC: ChatGPT" }
+    if ($t -match "Claude") { return "PC: Claude AI" }
+    if ($t -match "Gemini") { return "PC: Gemini AI" }
+    if ($t -match "WhatsApp") { return "PC: WhatsApp Web" }
+    if ($t -match "YouTube") { return "PC: YouTube" }
+    if ($t -match "365|Pal Digital") { return "PC: 365 Tracker" }
+    if ($p -eq "chrome") { return "PC: Chrome" }
+    if ($p -eq "msedge") { return "PC: Edge" }
+    return "PC: $p"
+  }
+
+  return "PC: $p"
+}
+
+Write-Host "Tracking Windows desktop & AI tools every 10s (syncs to $ServerUrl every 60s)..." -ForegroundColor Green
 
 $secondsMap = @{}
 $lastSync = Get-Date
@@ -50,14 +75,12 @@ while ($true) {
   $dStr = $now.ToString("yyyy-MM-dd")
   $hInt = $now.Hour
 
-  # Reset per-hour accumulator if hour rolled over
   if ($dStr -ne $currentDate -or $hInt -ne $currentHour) {
     $secondsMap.Clear()
     $currentDate = $dStr
     $currentHour = $hInt
   }
 
-  # Skip if user is idle > 3 minutes (180s)
   $idle = [DesktopWin32]::GetIdleSeconds()
   if ($idle -lt 180) {
     $hwnd = [DesktopWin32]::GetForegroundWindow()
@@ -66,8 +89,8 @@ while ($true) {
       [void][DesktopWin32]::GetWindowThreadProcessId($hwnd, [ref]$procId)
       if ($procId -gt 0) {
         $proc = Get-Process -Id $procId -ErrorAction SilentlyContinue
-        if ($proc -and $proc.ProcessName) {
-          $label = "PC: " + $proc.ProcessName
+        $label = Resolve-SmartAppName $proc
+        if ($label) {
           if (-not $secondsMap.ContainsKey($label)) { $secondsMap[$label] = 0 }
           $secondsMap[$label] += 10
         }
@@ -75,13 +98,13 @@ while ($true) {
     }
   }
 
-  # Sync every 60 seconds
   if (($now - $lastSync).TotalSeconds -ge 60) {
     $lastSync = $now
     $items = @()
     foreach ($k in $secondsMap.Keys) {
-      $mins = [int][Math]::Round($secondsMap[$k] / 60.0)
-      if ($mins -ge 1) {
+      # Count if active >= 20s in this hour
+      if ($secondsMap[$k] -ge 20) {
+        $mins = [int][Math]::Max(1, [Math]::Round($secondsMap[$k] / 60.0))
         $items += @{
           date = $currentDate
           hour = $currentHour
@@ -97,9 +120,7 @@ while ($true) {
       try {
         [void](Invoke-RestMethod -Uri "$ServerUrl/api/phone-usage" -Method Post -ContentType "application/json" -Body $payload)
         Write-Host "[$($now.ToString('HH:mm'))] Synced $($items.Count) desktop app(s)" -ForegroundColor DarkCyan
-      } catch {
-        Write-Host "[$($now.ToString('HH:mm'))] Sync error: $($_.Exception.Message)" -ForegroundColor Yellow
-      }
+      } catch {}
     }
   }
 }

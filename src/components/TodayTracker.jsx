@@ -388,16 +388,34 @@ export default function TodayTracker({ settings }) {
   }, [phoneUsage]);
 
   const phoneTotals = useMemo(() => {
-    const totals = new Map();
-    let totalMins = 0;
+    const phoneMap = new Map();
+    const pcMap = new Map();
+    let phoneMins = 0;
+    let pcMins = 0;
     for (const u of phoneUsage) {
-      totalMins += u.minutes || 0;
-      totals.set(u.app_name, (totals.get(u.app_name) || 0) + (u.minutes || 0));
+      const m = u.minutes || 0;
+      if (u.app_name?.startsWith('PC:')) {
+        pcMins += m;
+        const cleanName = u.app_name.replace(/^PC:\s*/, '');
+        pcMap.set(cleanName, (pcMap.get(cleanName) || 0) + m);
+      } else {
+        phoneMins += m;
+        phoneMap.set(u.app_name, (phoneMap.get(u.app_name) || 0) + m);
+      }
     }
-    const sorted = Array.from(totals.entries())
+    const phoneApps = Array.from(phoneMap.entries())
       .map(([app_name, minutes]) => ({ app_name, minutes }))
       .sort((a, b) => b.minutes - a.minutes);
-    return { totalMins, apps: sorted };
+    const pcApps = Array.from(pcMap.entries())
+      .map(([app_name, minutes]) => ({ app_name, minutes }))
+      .sort((a, b) => b.minutes - a.minutes);
+    return {
+      totalMins: phoneMins + pcMins,
+      phoneMins,
+      pcMins,
+      apps: phoneApps,
+      pcApps,
+    };
   }, [phoneUsage]);
 
   const skipRoutineHours = useMemo(() => {
@@ -942,68 +960,86 @@ export default function TodayTracker({ settings }) {
         </div>
       </div>
 
-      {/* Hourly Timeline */}
+      {/* Digital Presence Card (Phone + Desktop PC) */}
       {(isNativeAndroid() || phoneTotals.totalMins > 0) && (
-        <div className="bg-gradient-to-r from-sky-50 via-white to-indigo-50 border border-sky-200 shadow-sm rounded-2xl p-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Smartphone className="w-5 h-5 text-sky-600 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-800">
-                {isNativeAndroid() && !usageGranted
-                  ? 'Enable Phone App Tracking'
-                  : `Phone Screen Time: ${Math.floor(phoneTotals.totalMins / 60)}h ${phoneTotals.totalMins % 60}m`}
-              </p>
-              <p className="text-[11px] text-slate-500 truncate">
-                {isNativeAndroid() && !usageGranted
-                  ? 'Grant Usage Access to auto-track all apps & time spent.'
-                  : phoneTotals.apps.length > 0
-                    ? phoneTotals.apps
-                        .slice(0, 3)
-                        .map((a) => `${a.app_name} (${a.minutes}m)`)
-                        .join(' • ')
-                    : 'Tap Sync to pull today’s Android app usage.'}
-              </p>
+        <div className="bg-gradient-to-r from-sky-50 via-white to-indigo-50 border border-sky-200 shadow-sm rounded-2xl p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border ${
+                phoneTotals.phoneMins > 0
+                  ? 'bg-sky-100/80 border-sky-300 text-sky-900'
+                  : 'bg-white border-slate-200 text-slate-500'
+              }`}>
+                <Smartphone className="w-3.5 h-3.5 text-sky-600" />
+                Phone: {Math.floor(phoneTotals.phoneMins / 60)}h {phoneTotals.phoneMins % 60}m
+                {phoneTotals.phoneMins > 0 && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+              </span>
+
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border ${
+                phoneTotals.pcMins > 0
+                  ? 'bg-indigo-100/80 border-indigo-300 text-indigo-900'
+                  : 'bg-white border-slate-200 text-slate-500'
+              }`}>
+                💻 PC: {Math.floor(phoneTotals.pcMins / 60)}h {phoneTotals.pcMins % 60}m
+                {phoneTotals.pcMins > 0 && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {isNativeAndroid() && !usageGranted ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={openAppInfo}
+                    title="On Android 13+, tap ⋮ -> Allow restricted settings first"
+                    className="px-2.5 py-1.5 rounded-xl bg-white border border-sky-200 text-sky-700 font-semibold text-xs"
+                  >
+                    App Info
+                  </button>
+                  <button
+                    onClick={requestUsagePermission}
+                    className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs"
+                  >
+                    Grant Access
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {isNativeAndroid() && (
+                    <button
+                      onClick={syncAndroidUsage}
+                      disabled={syncingPhone}
+                      className="p-2 rounded-xl bg-white border border-sky-200 text-sky-700 hover:bg-sky-50"
+                      title="Sync Phone Usage"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${syncingPhone ? 'animate-spin' : ''}`} />
+                    </button>
+                  )}
+                  <button
+                    onClick={openInstalledAppsModal}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-sky-700 font-semibold text-xs hover:bg-sky-50"
+                  >
+                    All Apps
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {isNativeAndroid() && !usageGranted ? (
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={openAppInfo}
-                  title="On Android 13+, tap ⋮ -> Allow restricted settings first"
-                  className="px-2.5 py-1.5 rounded-xl bg-white border border-sky-200 text-sky-700 font-semibold text-xs"
-                >
-                  App Info
-                </button>
-                <button
-                  onClick={requestUsagePermission}
-                  className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs"
-                >
-                  Grant Access
-                </button>
-              </div>
-            ) : (
-              <>
-                {isNativeAndroid() && (
-                  <button
-                    onClick={syncAndroidUsage}
-                    disabled={syncingPhone}
-                    className="p-2 rounded-xl bg-white border border-sky-200 text-sky-700 hover:bg-sky-50"
-                    title="Sync Phone Usage"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${syncingPhone ? 'animate-spin' : ''}`} />
-                  </button>
-                )}
-                <button
-                  onClick={openInstalledAppsModal}
-                  className="px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-sky-700 font-semibold text-xs hover:bg-sky-50"
-                >
-                  All Apps
-                </button>
-              </>
+          <p className="text-[11px] text-slate-500 truncate">
+            {phoneTotals.pcApps.length > 0 && (
+              <span className="text-indigo-700 font-medium">
+                💻 {phoneTotals.pcApps.slice(0, 3).map((a) => `${a.app_name} (${a.minutes}m)`).join(' • ')}
+                {phoneTotals.apps.length > 0 ? '  |  ' : ''}
+              </span>
             )}
-          </div>
+            {phoneTotals.apps.length > 0 && (
+              <span>
+                📱 {phoneTotals.apps.slice(0, 3).map((a) => `${a.app_name} (${a.minutes}m)`).join(' • ')}
+              </span>
+            )}
+            {phoneTotals.pcApps.length === 0 && phoneTotals.apps.length === 0 &&
+              'Waiting for Phone / PC sync...'}
+          </p>
         </div>
       )}
 
@@ -1100,12 +1136,22 @@ export default function TodayTracker({ settings }) {
                       </div>
                       {hourApps.length > 0 && (
                         <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px] text-slate-500">
-                          <Smartphone className="w-3 h-3 text-sky-600" />
-                          {hourApps.slice(0, 3).map((a) => (
-                            <span key={a.id} className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
-                              {a.app_name}: {a.minutes}m
-                            </span>
-                          ))}
+                          {hourApps.slice(0, 4).map((a) => {
+                            const isPc = a.app_name?.startsWith('PC:');
+                            return (
+                              <span
+                                key={a.id}
+                                className={`px-1.5 py-0.5 rounded font-medium ${
+                                  isPc
+                                    ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
+                                    : 'bg-sky-50 text-sky-800 border border-sky-200'
+                                }`}
+                              >
+                                {isPc ? '💻 ' : '📱 '}
+                                {a.app_name.replace(/^PC:\s*/, '')}: {a.minutes}m
+                              </span>
+                            );
+                          })}
                         </div>
                       )}
                       {isCurrent && (
@@ -1495,11 +1541,32 @@ export default function TodayTracker({ settings }) {
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Today&apos;s App Usage ({Math.floor(phoneTotals.totalMins / 60)}h {phoneTotals.totalMins % 60}m)
+              <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+                💻 Desktop &amp; AI Tools ({Math.floor(phoneTotals.pcMins / 60)}h {phoneTotals.pcMins % 60}m)
+              </h3>
+              {phoneTotals.pcApps.length === 0 ? (
+                <p className="text-xs text-slate-400">No desktop activity synced yet today.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {phoneTotals.pcApps.map((a) => (
+                    <div
+                      key={a.app_name}
+                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs"
+                    >
+                      <span className="font-semibold text-indigo-950">{a.app_name}</span>
+                      <span className="font-bold text-indigo-700">{a.minutes} min</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-sky-700">
+                📱 Phone App Usage ({Math.floor(phoneTotals.phoneMins / 60)}h {phoneTotals.phoneMins % 60}m)
               </h3>
               {phoneTotals.apps.length === 0 ? (
-                <p className="text-xs text-slate-400">No app usage recorded for this day yet.</p>
+                <p className="text-xs text-slate-400">No phone usage recorded for this day yet.</p>
               ) : (
                 <div className="space-y-1.5">
                   {phoneTotals.apps.map((a) => (
