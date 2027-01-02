@@ -4,6 +4,7 @@ data/
 android/
 *.apk
 .env
+desktop-tracker/.token
 *.db
 *.db-wal
 *.db-shm

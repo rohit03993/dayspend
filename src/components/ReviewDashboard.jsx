@@ -37,6 +37,11 @@ export default function ReviewDashboard({ settings }) {
   const targetHours = Number(settings?.daily_target_hours) || 13;
   const annualTargetHours = workingGoalDays * targetHours;
 
+  const bestDay = data?.dailySeries?.reduce(
+    (best, d) => (d.hours > (best?.hours || 0) ? d : best),
+    null
+  );
+
   function getCategoryColor(name) {
     return CATEGORIES.find((c) => c.name === name)?.dot || 'bg-emerald-400';
   }
@@ -126,6 +131,11 @@ export default function ReviewDashboard({ settings }) {
             </div>
             <p className="text-[11px] text-slate-500">
               {data.summary.allTimeActiveDays} active days logged all-time.
+              {bestDay && bestDay.hours > 0 && (
+                <span className="ml-2 font-semibold text-emerald-700">
+                  🏆 Most Productive Day: {bestDay.date} ({bestDay.hours}h • ★ {bestDay.avg_focus})
+                </span>
+              )}
             </p>
           </div>
 
