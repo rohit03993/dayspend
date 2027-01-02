@@ -109,25 +109,12 @@ app.post('/api/auth/login', (req, res) => {
   res.json({ ok: true, token, user });
 });
 
-// --- AUTH MIDDLEWARE ---
-function requireAuth(req, res, next) {
-  const authHeader = req.headers.authorization || '';
-  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const token = bearer || (typeof req.query.token === 'string' ? req.query.token : '');
-  const decoded = verifyToken(token);
-  if (!decoded?.id) {
-    return res.status(401).json({ error: 'Authentication required' });
-  }
-  const userRow = db
-    .prepare('SELECT id, name, phone, role, is_active FROM users WHERE id = ?')
-    .get(decoded.id);
-  if (!userRow) {
-    return res.status(401).json({ error: 'User not found' });
-  }
-  if (!userRow.is_active) {
-    return res.status(403).json({ error: 'Your account has been suspended by Admin.' });
-  }
-  req.user = userRow;
+// --- SINGLE-USER MODE (No login required; keeps user_id schema for future multi-user) ---
+function attachOwner(req, _res, next) {
+  const firstUser = db
+    .prepare('SELECT id, name, phone, role, is_active FROM users ORDER BY id ASC LIMIT 1')
+    .get();
+  req.user = firstUser || { id: 1, name: 'Rohit', phone: '', role: 'admin', is_active: 1 };
   next();
 }
 
@@ -147,7 +134,7 @@ app.use('/api', (req, res, next) => {
   ) {
     return next();
   }
-  return requireAuth(req, res, next);
+  return attachOwner(req, res, next);
 });
 
 app.get('/api/auth/me', (req, res) => {

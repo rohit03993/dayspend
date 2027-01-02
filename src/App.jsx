@@ -6,20 +6,16 @@ import {
   Sparkles,
   Settings as SettingsIcon,
   Download,
-  Shield,
-  LogOut,
 } from 'lucide-react';
-import { api, getAuthToken, setAuthToken } from './api.js';
+import { api } from './api.js';
 import { getNativeAppVersion, isNativeAndroid } from './native/phoneUsage.js';
 import TodayTracker from './components/TodayTracker.jsx';
 import ReviewDashboard from './components/ReviewDashboard.jsx';
 import CrmPipeline from './components/CrmPipeline.jsx';
 import AiCoach from './components/AiCoach.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
-import AuthScreen from './components/AuthScreen.jsx';
-import AdminPanel from './components/AdminPanel.jsx';
 
-const BASE_TABS = [
+const TABS = [
   { id: 'today', label: 'Today', icon: Clock },
   { id: 'review', label: 'Review', icon: BarChart3 },
   { id: 'crm', label: '200 CRM', icon: Building2 },
@@ -30,32 +26,11 @@ const BASE_TABS = [
 export default function App() {
   const [tab, setTab] = useState('today');
   const [themeBg, setThemeBg] = useState(() => localStorage.getItem('app_theme_bg') || 'white');
-  const [user, setUser] = useState(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
   const [settings, setSettings] = useState(null);
   const [apkUpdate, setApkUpdate] = useState(null);
 
-  async function loadUserAndSettings() {
-    const token = getAuthToken();
-    if (!token) {
-      setUser(null);
-      setCheckingAuth(false);
-      return;
-    }
-    try {
-      const [meRes, sRes] = await Promise.all([api.me(), api.getSettings()]);
-      setUser(meRes.user);
-      setSettings(sRes);
-    } catch {
-      setAuthToken('');
-      setUser(null);
-    } finally {
-      setCheckingAuth(false);
-    }
-  }
-
   useEffect(() => {
-    loadUserAndSettings();
+    api.getSettings().then(setSettings).catch(() => {});
     if (isNativeAndroid()) {
       Promise.all([getNativeAppVersion(), api.appVersion()])
         .then(([localVer, remoteVer]) => {
@@ -67,42 +42,10 @@ export default function App() {
     }
   }, []);
 
-  async function handleAuthenticated(loggedInUser) {
-    setUser(loggedInUser);
-    try {
-      const sRes = await api.getSettings();
-      setSettings(sRes);
-    } catch {}
-  }
-
-  function handleLogout() {
-    setAuthToken('');
-    setUser(null);
-    setSettings(null);
-    setTab('today');
-  }
-
   function handleChangeThemeBg(next) {
     localStorage.setItem('app_theme_bg', next);
     setThemeBg(next);
   }
-
-  if (checkingAuth) {
-    return (
-      <div className="min-h-[100dvh] bg-slate-50 flex items-center justify-center text-sm text-slate-500">
-        Loading 365 Tracker...
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <AuthScreen onAuthenticated={handleAuthenticated} />;
-  }
-
-  const tabs =
-    user.role === 'admin'
-      ? [...BASE_TABS, { id: 'admin', label: 'Admin', icon: Shield }]
-      : BASE_TABS;
 
   const bgClass =
     themeBg === 'cream'
@@ -125,14 +68,14 @@ export default function App() {
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <h1 className="font-bold text-sm leading-tight text-slate-900 whitespace-nowrap">
-                  {user.name}
+                  {settings?.user_name || 'Rohit'}
                 </h1>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 font-bold whitespace-nowrap">
                   365×{settings?.daily_target_hours || 13}h
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium whitespace-nowrap">
-                +91 {user.phone} {user.role === 'admin' ? '• Admin' : ''}
+              <p className="text-[11px] text-emerald-600 font-semibold whitespace-nowrap">
+                Goal: {settings?.crm_goal_schools || 200}+ Schools CRM
               </p>
             </div>
           </div>
@@ -152,7 +95,7 @@ export default function App() {
 
             {/* Desktop Tab Switcher */}
             <nav className="hidden sm:flex items-center gap-1 bg-slate-100/80 p-1 rounded-2xl">
-              {tabs.map((t) => {
+              {TABS.map((t) => {
                 const Icon = t.icon;
                 const active = tab === t.id;
                 return (
@@ -171,14 +114,6 @@ export default function App() {
                 );
               })}
             </nav>
-
-            <button
-              onClick={handleLogout}
-              title="Sign Out"
-              className="p-2 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 transition shrink-0"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
           </div>
         </div>
       </header>
@@ -217,12 +152,11 @@ export default function App() {
             onChangeThemeBg={handleChangeThemeBg}
           />
         )}
-        {tab === 'admin' && user.role === 'admin' && <AdminPanel currentUser={user} />}
       </main>
 
       {/* Mobile Bottom Navigation */}
       <nav className="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-2 flex justify-around items-center shadow-lg">
-        {tabs.map((t) => {
+        {TABS.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
           return (
