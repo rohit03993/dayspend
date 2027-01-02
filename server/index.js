@@ -110,11 +110,21 @@ app.post('/api/auth/login', (req, res) => {
 });
 
 // --- SINGLE-USER MODE (No login required; keeps user_id schema for future multi-user) ---
+const primaryUserRow = db
+  .prepare('SELECT id, name, phone, role, is_active FROM users ORDER BY id ASC LIMIT 1')
+  .get();
+const PRIMARY_USER = primaryUserRow || { id: 1, name: 'Rohit', phone: '', role: 'admin', is_active: 1 };
+
+// Safely merge any data entered under secondary/non-admin accounts into PRIMARY_USER.id
+try {
+  db.prepare('UPDATE OR IGNORE hour_logs SET user_id = ? WHERE user_id != ?').run(PRIMARY_USER.id, PRIMARY_USER.id);
+  db.prepare('UPDATE OR IGNORE phone_usage SET user_id = ? WHERE user_id != ?').run(PRIMARY_USER.id, PRIMARY_USER.id);
+  db.prepare('UPDATE crm_schools SET user_id = ? WHERE user_id != ?').run(PRIMARY_USER.id, PRIMARY_USER.id);
+  db.prepare('UPDATE ai_reports SET user_id = ? WHERE user_id != ?').run(PRIMARY_USER.id, PRIMARY_USER.id);
+} catch {}
+
 function attachOwner(req, _res, next) {
-  const firstUser = db
-    .prepare('SELECT id, name, phone, role, is_active FROM users ORDER BY id ASC LIMIT 1')
-    .get();
-  req.user = firstUser || { id: 1, name: 'Rohit', phone: '', role: 'admin', is_active: 1 };
+  req.user = PRIMARY_USER;
   next();
 }
 
