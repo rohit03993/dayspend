@@ -338,6 +338,13 @@ app.post('/api/phone-usage', (req, res) => {
   let savedCount = 0;
   db.exec('BEGIN');
   try {
+    if (body.replacePhoneDay && items.length > 0) {
+      const targetD = items[0]?.date || defaultDate;
+      db.prepare("DELETE FROM phone_usage WHERE user_id = ? AND date = ? AND app_name NOT LIKE 'PC:%'").run(
+        req.user.id,
+        targetD
+      );
+    }
     for (const item of items) {
       if (!item?.app_name?.trim()) continue;
       const d = item.date || defaultDate;

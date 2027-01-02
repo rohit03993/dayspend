@@ -210,7 +210,7 @@ export default function TodayTracker({ settings }) {
       if (!granted) return;
       const res = await getTodayHourlyUsage();
       if (res?.items?.length > 0) {
-        const saved = await api.addPhoneUsage({ items: res.items });
+        const saved = await api.addPhoneUsage({ items: res.items, replacePhoneDay: true });
         setPhoneUsage(saved.usage || []);
       }
     } catch {
