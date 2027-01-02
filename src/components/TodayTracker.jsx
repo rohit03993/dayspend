@@ -308,14 +308,31 @@ export default function TodayTracker({ settings }) {
           const { LocalNotifications } = await import('@capacitor/local-notifications');
           const perm = await LocalNotifications.requestPermissions();
           if (perm.display === 'granted') {
+            await LocalNotifications.createChannel({
+              id: 'hourly-reminders',
+              name: 'Hourly & Meal Reminders',
+              description: 'Alerts every hour and at Breakfast, Lunch, and Dinner',
+              importance: 5,
+              visibility: 1,
+              vibration: true,
+            });
             const pending = await LocalNotifications.getPending();
             if (pending.notifications.length > 0) {
               await LocalNotifications.cancel(pending);
             }
-            const schedules = [];
+            const schedules = [
+              {
+                id: 999,
+                channelId: 'hourly-reminders',
+                title: '🔔 Hourly & Meal Reminders Active!',
+                body: 'You will get a sound + alert every hour and at meal times.',
+                schedule: { at: new Date(Date.now() + 2000) },
+              },
+            ];
             for (let h = dayStart; h <= dayEnd; h++) {
               schedules.push({
                 id: 100 + h,
+                channelId: 'hourly-reminders',
                 title: '⏰ Hour Complete — Log Your Work!',
                 body: `Record or club what you accomplished (${formatHour(h)}).`,
                 schedule: { on: { hour: h, minute: 0 }, repeats: true, allowWhileIdle: true },
@@ -326,6 +343,7 @@ export default function TodayTracker({ settings }) {
               const mm = m.startMin % 60;
               schedules.push({
                 id: 200 + idx,
+                channelId: 'hourly-reminders',
                 title: `${m.icon} ${m.name} Time (${m.label})`,
                 body: 'Step away, eat well, and recharge for your next sprint.',
                 schedule: { on: { hour: mh, minute: mm }, repeats: true, allowWhileIdle: true },
